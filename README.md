@@ -10,7 +10,7 @@ Android · iPhone · Web / Flutter &nbsp;|&nbsp; Windows · macOS · VS Code · 
 
 [![Release](https://img.shields.io/github/v/release/CodersCircle/mirrotex?color=7B45F6&label=release)](https://github.com/CodersCircle/mirrotex/releases)
 [![License](https://img.shields.io/github/license/CodersCircle/mirrotex?color=7B45F6)](LICENSE)
-[![Build](https://img.shields.io/github/actions/workflow/status/CodersCircle/mirrotex/release.yml?color=7B45F6)](https://github.com/CodersCircle/mirrotex/actions)
+[![Build](https://img.shields.io/github/actions/workflow/status/CodersCircle/mirrotex/ci.yml?color=7B45F6&label=build)](https://github.com/CodersCircle/mirrotex/actions)
 
 [Download](https://mirrotex.coderscircle.in) · [Website](https://mirrotex.coderscircle.in) · [Report an issue](https://github.com/CodersCircle/mirrotex/issues)
 

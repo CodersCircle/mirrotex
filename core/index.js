@@ -8,6 +8,7 @@ const ios = require('./ios');
 const web = require('./web');
 const clip = require('./clip');
 const { Store } = require('./store');
+const screen = require('./screen');
 const { ensureDir, defaultDataDir, stamp, which } = require('./util');
 const { findAdb } = require('./adb');
 
@@ -80,13 +81,16 @@ class Mirrotex {
       case 'control': return android.control(a.id, a.action, a.value);
       case 'rawShot': // full-resolution PNG bytes for the renderer (crop / long-shot stitching)
         return this.isIos(a.id) ? ios.screenshot(a.id) : android.screenshot(a.id);
+      case 'screenLabel': return screen.label(a);
       case 'saveCapture': {
         const ext = a.mime === 'image/jpeg' ? 'jpg' : 'png';
-        const file = this.store.saveFile(`${a.kind || 'shot'}.${ext}`, a.bytes);
+        const kind = a.kind || 'shot';
+        const pre = { shot: 'screenshot', crop: 'crop', long: 'long-screenshot' }[kind] || kind;
+        const file = this.store.saveFile(`${pre}${a.slug ? '-of-' + a.slug : ''}.${ext}`, a.bytes);
         return this.finishCapture({ kind: a.kind || 'shot', files: [file], thumb: a.thumb, title: a.title });
       }
       case 'saveRecording': {
-        const dir = ensureDir(path.join(this.store.capDir, `mirrotex-${stamp()}-recording`));
+        const dir = ensureDir(path.join(this.store.capDir, `mirrotex-${stamp()}-recording${a.slug ? '-of-' + a.slug : ''}`));
         const files = [];
         if (a.video) fs.writeFileSync(path.join(dir, 'recording.webm'), Buffer.from(a.video));
         (a.sheets || []).forEach((b, i) => { const f = path.join(dir, `storyboard-${i + 1}.png`); fs.writeFileSync(f, Buffer.from(b)); files.push(f); });

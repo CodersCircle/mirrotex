@@ -1,7 +1,7 @@
 {
   "name": "mirrotex",
-  "version": "0.1.1",
-  "description": "Mirrotex \u00e2\u20ac\u201d mirror, capture and record Android, iPhone and web apps from your desktop or IDE",
+  "version": "0.1.2",
+  "description": "Mirrotex â€” mirror, capture and record Android, iPhone and web apps from your desktop or IDE",
   "main": "desktop/main.js",
   "scripts": {
     "build:ui": "node scripts/build-ui.mjs",

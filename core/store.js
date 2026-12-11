@@ -23,7 +23,7 @@ class Store {
 
   /** Save binary into captures dir. name e.g. "shot.png". */
   saveFile(name, bytes) {
-    const file = path.join(this.capDir, `mirrotex-${stamp()}-${Math.random().toString(36).slice(2, 5)}-${name}`);
+    const file = path.join(this.capDir, `mirrotex-${stamp()}-${name}`);
     fs.writeFileSync(file, Buffer.from(bytes));
     return file;
   }

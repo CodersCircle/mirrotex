@@ -38,3 +38,8 @@ jobs:
         run: npx @vscode/vsce publish --packagePath mirrotex.vsix
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - name: Publish to Open VSX (Antigravity, Cursor, VSCodium)
+        if: env.OVSX_PAT != ''
+        run: npx ovsx publish mirrotex.vsix -p "$OVSX_PAT"
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}

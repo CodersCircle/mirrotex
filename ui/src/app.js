@@ -302,11 +302,18 @@ async function grab() {
   return toU8(await MX.invoke('rawShot', { id: S.dev }));
 }
 
+async function screenLabel() {
+  try {
+    const wv = S.web && CAPS.webview ? $('#webwrap').firstElementChild : null;
+    return await Promise.race([MX.invoke('screenLabel', { id: S.dev, web: S.web ? { url: S.web.url, title: wv && wv.getTitle ? wv.getTitle() : '' } : null, platform: (curDevice() || {}).platform, name: (curDevice() || {}).name }), new Promise((r) => setTimeout(() => r({}), 5500))]);
+  } catch (_) { return {}; }
+}
 async function persistShot(kind, src, title) {
+  const lab = await screenLabel();
   const canvas = src.getContext ? src : await bmpCanvas(src);
   const blob = await canvasBlob(canvas);
   const bytes = new Uint8Array(await blob.arrayBuffer());
-  const r = await call('saveCapture', { kind, bytes, mime: 'image/png', thumb: await thumbOf(canvas), title });
+  const r = await call('saveCapture', { kind, bytes, mime: 'image/png', thumb: await thumbOf(canvas), title: lab.title ? `${title} · ${lab.title}` : title, slug: lab.slug });
   toast(r.note || 'Saved');
   return r;
 }
@@ -446,7 +453,7 @@ async function toggleRecord() {
   const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5e6 });
   const chunks = []; mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   mr.start(1000);
-  const rec = S.rec = { t0: performance.now(), canvas, events: [], frames: [], mr, chunks, timer, stopAlive: () => { alive = false; } };
+  const rec = S.rec = { labP: screenLabel(), t0: performance.now(), canvas, events: [], frames: [], mr, chunks, timer, stopAlive: () => { alive = false; } };
   rec.periodic = setInterval(() => sampleFrame(null), 1800);
   sampleFrame(null);
   $('#bRec').classList.add('on'); $('#nRec').classList.add('on'); $('#bRec span').textContent = 'Stop';
@@ -465,7 +472,8 @@ async function stopRecord() {
     const video = new Uint8Array(await new Blob(r.chunks, { type: 'video/webm' }).arrayBuffer());
     const dur = performance.now() - r.t0;
     const { sheets, timeline, thumb } = await buildStoryboard(r, dur);
-    const res = await call('saveRecording', { video, sheets, timeline, thumb, title: `Recording ${fmtT(dur)}` });
+    const lab = (await r.labP) || {};
+    const res = await call('saveRecording', { video, sheets, timeline: lab.title ? timeline.replace('# Mirrotex screen recording', `# Mirrotex screen recording\n\n- Screen at start: ${lab.title}${lab.app ? ' (' + lab.app + ')' : ''}`) : timeline, thumb, slug: lab.slug, title: `Recording ${fmtT(dur)}${lab.title ? ' · ' + lab.title : ''}` });
     toast((res.note || 'Saved') + ' · storyboard + timeline for AI');
   } catch (e) { toast(String(e.message || e), true); } finally { busy(false); }
 }
