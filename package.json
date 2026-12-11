@@ -1,0 +1,87 @@
+{
+  "name": "mirrotex",
+  "version": "0.1.0",
+  "description": "Mirrotex \u2014 mirror, capture and record Android, iPhone and web apps from your desktop or IDE",
+  "main": "desktop/main.js",
+  "scripts": {
+    "build:ui": "node scripts/build-ui.mjs",
+    "start": "npm run build:ui && electron .",
+    "test": "node test/stitch.test.mjs",
+    "build:vsix": "node scripts/build-vscode.mjs",
+    "dist": "npm run build:ui && electron-builder",
+    "dist:win": "npm run build:ui && electron-builder --win --publish never",
+    "dist:mac": "npm run build:ui && electron-builder --mac --publish never",
+    "release": "npm version"
+  },
+  "keywords": [],
+  "author": "Mirrotex",
+  "license": "MIT",
+  "devDependencies": {
+    "@hugeicons/core-free-icons": "^4.5.0",
+    "@vscode/vsce": "^4.1.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "build": {
+    "appId": "app.mirrotex.desktop",
+    "productName": "Mirrotex",
+    "files": [
+      "desktop/**",
+      "core/**",
+      "ui/dist/**",
+      "assets/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.png",
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "CodersCircle",
+      "repo": "mirrotex"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodersCircle/mirrotex.git"
+  },
+  "homepage": "https://github.com/CodersCircle/mirrotex"
+}

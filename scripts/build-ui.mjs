@@ -1,0 +1,11 @@
+import esbuild from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const out = path.join(root, 'ui', 'dist');
+fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+await esbuild.build({ entryPoints: [path.join(root, 'ui/src/app.js')], bundle: true, outfile: path.join(out, 'app.js'), format: 'iife', target: 'chrome120', minify: true, logLevel: 'info' });
+fs.copyFileSync(path.join(root, 'ui/index.html'), path.join(out, 'index.html'));
+fs.copyFileSync(path.join(root, 'assets/logo.png'), path.join(out, 'logo.png'));
+console.log('ui built →', out);

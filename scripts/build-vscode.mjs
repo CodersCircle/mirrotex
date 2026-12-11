@@ -1,0 +1,23 @@
+import esbuild from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import * as H from '@hugeicons/core-free-icons';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const v = path.join(root, 'vscode');
+execSync('node scripts/build-ui.mjs', { cwd: root, stdio: 'inherit' });
+fs.rmSync(path.join(v, 'dist'), { recursive: true, force: true });
+await esbuild.build({ entryPoints: [path.join(v, 'extension.js')], bundle: true, platform: 'node', format: 'cjs', target: 'node18', external: ['vscode'], outfile: path.join(v, 'dist/extension.js'), minify: true });
+fs.mkdirSync(path.join(v, 'media'), { recursive: true });
+for (const f of ['app.js', 'app.css', 'logo.png']) fs.copyFileSync(path.join(root, 'ui/dist', f), path.join(v, 'media', f));
+fs.copyFileSync(path.join(root, 'assets/icon-128.png'), path.join(v, 'media/icon.png'));
+// activity-bar glyph from Hugeicons SmartPhone01Icon
+const kebab = (k) => k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
+const kids = H.SmartPhone01Icon.map(([t, a]) => `<${t} ${Object.entries(a).filter(([k]) => k !== 'key').map(([k, x]) => `${kebab(k)}="${x}"`).join(' ')}/>`).join('');
+fs.writeFileSync(path.join(v, 'media/activity.svg'), `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" color="currentColor">${kids}</svg>`);
+fs.writeFileSync(path.join(v, 'README.md'), fs.readFileSync(path.join(root, 'README.md'), 'utf8'));
+fs.writeFileSync(path.join(v, '.vscodeignore'), '**/*.map\nextension.js\n');
+fs.copyFileSync(path.join(root, 'LICENSE'), path.join(v, 'LICENSE'));
+execSync('npx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository -o ../mirrotex.vsix', { cwd: v, stdio: 'inherit' });
+console.log('VSIX ready: mirrotex.vsix');

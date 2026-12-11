@@ -1,0 +1,10 @@
+node_modules/
+ui/dist/
+release/
+vscode/dist/
+vscode/media/app.js
+vscode/media/app.css
+vscode/media/logo.png
+vscode/README.md
+vscode/LICENSE
+*.vsix

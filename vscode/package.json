@@ -1,0 +1,107 @@
+{
+  "name": "mirrotex",
+  "displayName": "Mirrotex",
+  "description": "Mirror, control, screenshot and record Android, iPhone and web/Flutter apps inside VS Code, Antigravity, Cursor and other VS Code-based IDEs.",
+  "version": "0.1.0",
+  "publisher": "mirrotex",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Debuggers"
+  ],
+  "icon": "media/icon.png",
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mirrotex",
+          "title": "Mirrotex",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "mirrotex": [
+        {
+          "type": "webview",
+          "id": "mirrotex.view",
+          "name": "Device Mirror"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "mirrotex.openPanel",
+        "title": "Mirrotex: Open in Editor"
+      },
+      {
+        "command": "mirrotex.screenshot",
+        "title": "Mirrotex: Screenshot (full screen)"
+      },
+      {
+        "command": "mirrotex.crop",
+        "title": "Mirrotex: Crop Screenshot"
+      },
+      {
+        "command": "mirrotex.long",
+        "title": "Mirrotex: Long (scrolling) Screenshot"
+      },
+      {
+        "command": "mirrotex.record",
+        "title": "Mirrotex: Start / Stop Recording"
+      },
+      {
+        "command": "mirrotex.openWeb",
+        "title": "Mirrotex: Open Web / Flutter App"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "mirrotex.screenshot",
+        "key": "ctrl+alt+m s",
+        "mac": "cmd+alt+m s"
+      },
+      {
+        "command": "mirrotex.record",
+        "key": "ctrl+alt+m r",
+        "mac": "cmd+alt+m r"
+      }
+    ],
+    "configuration": {
+      "title": "Mirrotex",
+      "properties": {
+        "mirrotex.autoAttach": {
+          "type": "boolean",
+          "default": true,
+          "description": "After every capture, copy it to the clipboard and try to attach it to the AI agent chat."
+        },
+        "mirrotex.chatFocusCommand": {
+          "type": "string",
+          "default": "",
+          "description": "Command ID that focuses your AI chat input (e.g. the Claude Code / Antigravity agent panel). Leave empty to auto-detect. Mirrotex runs it and then pastes the image."
+        },
+        "mirrotex.autoPaste": {
+          "type": "boolean",
+          "default": true,
+          "description": "Paste the capture into the focused chat input automatically."
+        },
+        "mirrotex.dataDir": {
+          "type": "string",
+          "default": "",
+          "description": "Folder for captures and history. Default: ~/.mirrotex (shared with the Mirrotex desktop app)."
+        }
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodersCircle/mirrotex.git"
+  }
+}
