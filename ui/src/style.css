@@ -168,4 +168,7 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 #toast.err .hi{color:var(--danger)}
 
 body.plugin .brand{display:none}
-body.plugin .top{justify-content:space-around}
+.devtag{margin-left:auto;display:flex;align-items:center;gap:4px;min-width:0;max-width:150px;color:var(--muted);font-size:11px}
+.devtag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.devtag button{flex:none;background:none;border:0;color:var(--muted);cursor:pointer;padding:3px;border-radius:6px;display:flex}
+.devtag button:hover{color:#fff;background:rgba(255,255,255,.08)}

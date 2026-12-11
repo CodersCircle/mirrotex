@@ -28,12 +28,12 @@ const SKIN_SVG = `<svg class="skin" viewBox="466 394 1068 2152" xmlns="http://ww
 document.body.innerHTML = `
 <div id="app">
   <header class="top">
-    <div class="brand"><img src="${MX.assets || ''}logo.png" alt=""><div><b>Mirrotex</b><small id="subtitle">No device</small></div></div>
     <button class="tbtn" id="bShot" title="Screenshot (full screen)">${icon('camera', 20)}<span>Screen</span></button>
     <button class="tbtn" id="bCrop" title="Crop screenshot">${icon('crop', 20)}<span>Crop</span></button>
     <button class="tbtn" id="bLong" title="Long scrolling screenshot">${icon('scroll', 20)}<span>Long</span></button>
     <button class="tbtn rec" id="bRec" title="Record screen">${icon('video', 20)}<span>Record</span></button>
     <button class="tbtn" id="bClip" title="Clipboard history">${icon('clipboard', 20)}<span>Clips</span><i class="badge" id="clipCount" hidden></i></button>
+    <div class="devtag" id="devTag"><span id="subtitle">No device</span><button id="bCopyId" title="Copy device ID" hidden>${icon('copy', 14)}</button></div>
   </header>
   <main id="stage">
     <div id="dev">${SKIN_SVG}<div id="screen"><canvas id="cv"></canvas><div class="webwrap" id="webwrap" hidden></div><canvas id="fx"></canvas></div></div>
@@ -101,8 +101,15 @@ function applyCfg() {
 }
 
 /* ------------------------------------------------------------------ device handling */
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest('#bCopyId')) return;
+  const id = S.dev; if (!id) return;
+  try { await navigator.clipboard.writeText(id); } catch { const t = document.createElement('textarea'); t.value = id; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+  toast('Device ID copied');
+});
 function renderTopState() {
   const d = curDevice();
+  $('#bCopyId').hidden = !(d && !S.web);
   $('#subtitle').textContent = S.web ? S.web.host : d ? `${d.name}${d.platform === 'ios' ? ' · iOS' : ''}` : 'No device';
   $('#devName').textContent = S.web ? S.web.host : d ? d.name : S.devices.length ? 'Select device' : 'No device';
   $('#led').classList.toggle('on', !!(S.web || d));
