@@ -1,5 +1,5 @@
 // Dev-only: `npx electron scripts/selftest.js` – loads the real UI, exercises capture flows against a connected phone, writes screenshots.
-const { app, BrowserWindow, ipcMain, clipboard, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, nativeImage, webContents } = require('electron');
 const path = require('path'); const fs = require('fs');
 const { Mirrotex } = require('../core');
 const out = process.env.MX_OUT || path.join(require('os').tmpdir(), 'mx-selftest'); fs.mkdirSync(out, { recursive: true });
@@ -7,7 +7,11 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: 430, height: 920, show: true, webPreferences: { preload: path.join(__dirname, '../desktop/preload.js'), contextIsolation: true, sandbox: true, webviewTag: true } });
   win.webContents.on('console-message', (_e, lvl, msg) => console.log('[renderer]', lvl, msg));
   const core = new Mirrotex({ emit: (e, p) => { if (!win.isDestroyed()) win.webContents.send('mx-event', e, p); }, host: { copyImage: async (f) => clipboard.write({ image: nativeImage.createFromPath(f) }) } });
-  ipcMain.handle('mx', (_e, m, a) => core.invoke(m, a || {}));
+  const webH = {
+    capture: async ({ wc }) => (await webContents.fromId(wc).capturePage()).toPNG(),
+    emulate: async ({ wc, w, h, mobile }) => { const c = webContents.fromId(wc); if (mobile) c.enableDeviceEmulation({ screenPosition: process.env.MX_POS || 'mobile', screenSize: { width: w, height: h }, viewSize: { width: w, height: h }, deviceScaleFactor: 2, viewPosition: { x: 0, y: 0 }, scale: 1 }); else c.disableDeviceEmulation(); return true; },
+  };
+  ipcMain.handle('mx', (_e, m, a) => (m.startsWith('web.') && webH[m.slice(4)]) ? webH[m.slice(4)](a || {}) : core.invoke(m, a || {}));
   core.start();
   await win.loadFile(path.join(__dirname, '../ui/dist/index.html'));
   const shot = async (name) => fs.writeFileSync(path.join(out, name + '.png'), (await win.webContents.capturePage()).toPNG());

@@ -25,7 +25,7 @@ const web = {
   async wheel({ wc, x, y, deltaY }) { const w = webContents.fromId(wc); w.sendInputEvent({ type: 'mouseWheel', x: Math.round(x), y: Math.round(y), deltaX: 0, deltaY, canScroll: true }); return true; },
   async emulate({ wc, w, h, mobile }) {
     const c = webContents.fromId(wc);
-    if (mobile) c.enableDeviceEmulation({ screenPosition: 'mobile', screenSize: { width: w, height: h }, viewSize: { width: w, height: h }, deviceScaleFactor: 2, viewPosition: { x: 0, y: 0 }, scale: 1 });
+    if (mobile) c.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: { width: w, height: h }, viewSize: { width: w, height: h }, deviceScaleFactor: 2, viewPosition: { x: 0, y: 0 }, scale: 1 });
     else c.disableDeviceEmulation();
     return true;
   },

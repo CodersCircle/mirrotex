@@ -1,4 +1,7 @@
 # Changelog
+## 0.1.4
+- Desktop app: web / Flutter preview now renders at the real phone viewport (e.g. 393 px for iPhone 15) instead of a 980 px desktop-style layout.
+
 ## 0.1.3
 - Faster captures: the screen name is read in the background and cached, so it no longer delays screenshots (about 1 s instead of 3-5 s).
 
