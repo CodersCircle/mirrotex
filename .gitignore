@@ -8,3 +8,6 @@ vscode/media/logo.png
 vscode/README.md
 vscode/LICENSE
 *.vsix
+
+mobile/build/
+mobile/.dart_tool/

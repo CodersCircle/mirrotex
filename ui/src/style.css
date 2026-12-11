@@ -172,3 +172,10 @@ body.plugin .brand{display:none}
 .devtag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .devtag button{flex:none;background:none;border:0;color:var(--muted);cursor:pointer;padding:3px;border-radius:6px;display:flex}
 .devtag button:hover{color:#fff;background:rgba(255,255,255,.08)}
+
+/* phone remote */
+.qrbox{display:flex;gap:12px;align-items:flex-start;background:var(--card,#15151d);border:1px solid var(--line);border-radius:16px;padding:12px;margin:6px 0 10px}
+.qrbox img{width:150px;height:150px;border-radius:10px;background:#fff;flex:none}
+.qrbox b{display:block;font-size:13px}.qrbox small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.cta.wide{width:100%;justify-content:center;display:flex;gap:8px;align-items:center}
+.cta[disabled]{opacity:.45;pointer-events:none}

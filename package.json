@@ -31,9 +31,14 @@
     "files": [
       "desktop/**",
       "core/**",
+      "remote/**",
       "ui/dist/**",
       "assets/**",
       "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/@nut-tree-fork/**",
+      "node_modules/@nut-tree-fork/libnut*/**"
     ],
     "directories": {
       "output": "release"
@@ -97,5 +102,10 @@
     "type": "git",
     "url": "https://github.com/CodersCircle/mirrotex.git"
   },
-  "homepage": "https://github.com/CodersCircle/mirrotex"
+  "homepage": "https://github.com/CodersCircle/mirrotex",
+  "dependencies": {
+    "@nut-tree-fork/nut-js": "^4.2.6",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.2"
+  }
 }

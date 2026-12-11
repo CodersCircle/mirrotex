@@ -1,0 +1,121 @@
+// Mirrotex Remote — desktop side in the renderer: captures the PC screen and streams it to paired phones over WebRTC,
+// receives their touch / key events on a data channel and hands them to the main process for injection.
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+
+export function createRemote({ MX, icon, esc, toast, refresh }) {
+  let status = null, pairing = null, countdown = null, srcs = [], screenIdx = 0, stream = null, streamIdx = -1;
+  const sess = new Map(); // sid -> { pc, ch, name }
+
+  const reload = async () => { try { status = await MX.invoke('remote.status'); } catch (_) {} refresh(); };
+
+  async function capture(idx) {
+    srcs = await MX.invoke('remote.sources');
+    const s = srcs[idx] || srcs[0]; if (!s || !s.id) throw new Error('No screen to capture');
+    if (stream && streamIdx === idx) return stream;
+    const next = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: s.id, maxFrameRate: 30, maxWidth: 1920, maxHeight: 1920 } } });
+    const vt = next.getVideoTracks()[0]; try { vt.contentHint = 'detail'; } catch (_) {}
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = next; streamIdx = idx; return stream;
+  }
+
+  const sig = (sid, t, data) => MX.invoke('remote.signal', { sid, msg: { t, data } });
+
+  async function startSession(sid, device) {
+    endSession(sid);
+    const st = await capture(screenIdx);
+    const pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' });
+    const s = { pc, name: device.name, kind: device.kind, ch: null, mv: null };
+    sess.set(sid, s);
+    for (const t of st.getTracks()) pc.addTrack(t, st);
+    s.ch = pc.createDataChannel('ctl', { ordered: true });
+    s.mv = pc.createDataChannel('mv', { ordered: false, maxRetransmits: 0 });
+    const onMsg = (e) => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } handle(sid, s, m); };
+    s.ch.onmessage = onMsg; s.mv.onmessage = onMsg;
+    s.ch.onopen = async () => {
+      const inj = await MX.invoke('remote.injectorInfo').catch(() => ({ ok: false }));
+      send(s, { t: 'info', host: status ? status.name : '', screens: srcs.map((x) => ({ i: x.i, w: x.w, h: x.h, primary: x.primary })), cur: screenIdx, control: device.control, inj: inj.ok });
+      for (const sd of pc.getSenders()) tune(sd);
+    };
+    pc.onicecandidate = (e) => { if (e.candidate) sig(sid, 'ice', JSON.stringify(e.candidate)); };
+    pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) endSession(sid); };
+    const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+    sig(sid, 'offer', offer.sdp);
+  }
+  function tune(sender, kbps) {
+    try { const p = sender.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}]; p.encodings[0].maxBitrate = (kbps || 6000) * 1000; p.degradationPreference = 'maintain-resolution'; sender.setParameters(p); } catch (_) {}
+  }
+  const send = (s, m) => { try { if (s.ch && s.ch.readyState === 'open') s.ch.send(JSON.stringify(m)); } catch (_) {} };
+
+  async function handle(sid, s, m) {
+    if (m.t === 'ping') return send(s, { t: 'pong', ts: m.ts });
+    if (m.t === 'quality') { for (const sd of s.pc.getSenders()) tune(sd, m.kbps); return; }
+    if (m.t === 'screen') {
+      screenIdx = Math.max(0, m.i | 0);
+      try {
+        const st = await capture(screenIdx); const vt = st.getVideoTracks()[0];
+        for (const x of sess.values()) { const sd = x.pc.getSenders().find((q) => q.track && q.track.kind === 'video'); if (sd) await sd.replaceTrack(vt); }
+        await MX.invoke('remote.input', { sid, ev: { t: 'screen', i: screenIdx } });
+        for (const x of sess.values()) send(x, { t: 'info', cur: screenIdx, screens: srcs.map((q) => ({ i: q.i, w: q.w, h: q.h, primary: q.primary })) });
+      } catch (e) { send(s, { t: 'err', m: String(e.message || e) }); }
+      return;
+    }
+    MX.invoke('remote.input', { sid, ev: m });
+  }
+
+  function endSession(sid) {
+    const s = sess.get(sid); if (!s) return; sess.delete(sid);
+    try { s.ch && s.ch.close(); s.mv && s.mv.close(); s.pc.close(); } catch (_) {}
+    if (!sess.size && stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; streamIdx = -1; }
+  }
+
+  MX.on('remote:status', (s) => { status = s; refresh(); });
+  MX.on('remote:end', ({ sid }) => endSession(sid));
+  MX.on('remote:signal', async ({ sid, msg, device }) => {
+    try {
+      if (msg.t === 'hello') return await startSession(sid, device);
+      const s = sess.get(sid); if (!s) return;
+      if (msg.t === 'answer') await s.pc.setRemoteDescription({ type: 'answer', sdp: msg.data });
+      else if (msg.t === 'ice') await s.pc.addIceCandidate(JSON.parse(msg.data));
+    } catch (e) { endSession(sid); toast('Remote: ' + (e.message || e), true); }
+  });
+  reload();
+
+  /* ------------------------------------------------------------------ sheet */
+  const left = (t) => { const s = Math.max(0, Math.round((t - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function html() {
+    const st = status, on = st && st.enabled;
+    const relay = st ? st.relay : { state: 'off' };
+    const chip = (ok, text) => `<span class="tag ${ok ? 'ok' : 'warn2'}">${esc(text)}</span>`;
+    const dev = (d) => `<div class="dev-row" style="cursor:default"><span class="ic">${icon('phone', 20)}</span><span><b>${esc(d.name)}</b><small>${d.via ? 'Connected via ' + (d.via === 'lan' ? 'Wi-Fi (LAN)' : 'Internet') : 'Paired · ' + (d.lastSeen ? 'last seen ' + new Date(d.lastSeen).toLocaleString() : 'not connected yet')}</small></span>
+      <span style="display:flex;gap:6px;align-items:center"><button class="opt${d.control ? ' on' : ''}" data-act="rmctl" data-id="${esc(d.id)}" data-on="${d.control ? 0 : 1}" title="Allow this phone to control the PC">${d.control ? 'Control on' : 'View only'}</button><button class="ib" data-act="rmdel" data-id="${esc(d.id)}" title="Remove phone">${icon('trash', 16)}</button></span></div>`;
+    return `<header>Phone remote<button data-act="close">${icon('close', 18)}</button></header><div class="body">
+      <p style="color:var(--muted);margin:0 0 8px">See and control this PC from the Mirrotex phone app — live, no screenshots. Works on Wi-Fi and over the internet; it switches automatically.</p>
+      <div class="row2" style="padding:6px 0"><span class="ic">${icon('globe', 20)}</span><span><b>Allow phone connections</b><small>Keeps running in the tray when the window is closed</small></span>
+        <button class="opt${on ? ' on' : ''}" data-act="rmon" data-on="${on ? 0 : 1}">${on ? 'On' : 'Off'}</button></div>
+      ${on && st ? `<div class="chips" style="margin:2px 0 10px">${chip(st.lan.port, st.lan.port ? 'Wi-Fi ' + (st.lan.ips[0] || '') + ':' + st.lan.port : 'Wi-Fi unavailable')}${chip(relay.state === 'online', 'Internet ' + (relay.state === 'online' ? 'ready' : relay.state === 'idle' ? 'on pairing' : 'unreachable'))}</div>` : ''}
+      ${pairing && pairing.expires > Date.now() ? `<div class="qrbox"><img src="${pairing.qr}" alt="Pairing QR"><div><b>Scan with the Mirrotex phone app</b><small>Expires in <span id="rmLeft">${left(pairing.expires)}</span> · phone and PC just need internet or the same Wi-Fi</small>
+          <div class="field" style="margin-top:8px"><input id="rmCode" readonly value="${esc(pairing.code)}" onclick="this.select()"><button class="cta" data-act="rmcopy" title="Copy pairing link">${icon('copy', 16)}</button></div>
+          <button class="opt" data-act="rmcancel">Cancel</button></div></div>`
+        : `<button class="cta wide" data-act="rmpair" ${on ? '' : 'disabled'}>${icon('phone', 16)} Pair a new phone</button>`}
+      <div class="sec">Paired phones</div>
+      ${st && st.devices.length ? st.devices.map(dev).join('') : '<p style="color:var(--muted);padding:2px 10px">No phones yet.</p>'}
+      <div class="sec">Internet relay</div>
+      <div class="field"><input id="rmRelay" value="${esc(st ? st.relay.url : '')}" spellcheck="false" placeholder="wss://your-relay.example.com"><button class="cta" data-act="rmrelay">${icon('tick', 16)}</button></div>
+      <p style="color:var(--muted);font-size:11px">The relay only passes tiny signalling messages. Video and input go directly between PC and phone, encrypted. Run your own: <code>relay/server.js</code>.</p>
+      ${navigator.platform.includes('Mac') ? '<p style="color:var(--muted);font-size:11px">macOS: allow Mirrotex under Privacy &amp; Security → Screen Recording and Accessibility.</p>' : ''}</div>`;
+  }
+
+  async function act(a, d) {
+    const run = async (m, args) => { try { await MX.invoke(m, args); } catch (e) { toast(String(e.message || e), true); } await reload(); };
+    if (a === 'rmon') return run('remote.enable', { on: d.on === '1' });
+    if (a === 'rmpair') { try { pairing = await MX.invoke('remote.pair'); } catch (e) { return toast(String(e.message || e), true); } refresh(); clearInterval(countdown); countdown = setInterval(() => { const el = document.getElementById('rmLeft'); if (!el || !pairing) return clearInterval(countdown); if (pairing.expires <= Date.now()) { pairing = null; reload(); } else el.textContent = left(pairing.expires); }, 1000); return; }
+    if (a === 'rmcancel') { pairing = null; return run('remote.cancel'); }
+    if (a === 'rmcopy') { const v = pairing && pairing.code; try { await navigator.clipboard.writeText(v); toast('Pairing link copied'); } catch (_) { const i = document.getElementById('rmCode'); i && i.select(); document.execCommand('copy'); toast('Pairing link copied'); } return; }
+    if (a === 'rmdel') return run('remote.remove', { id: d.id });
+    if (a === 'rmctl') return run('remote.control', { id: d.id, on: d.on === '1' });
+    if (a === 'rmrelay') return run('remote.relay', { url: document.getElementById('rmRelay').value });
+  }
+  // a freshly paired phone ends the pairing view
+  MX.on('remote:status', (s) => { if (pairing && s.devices.length && !s.pairing) { pairing = null; } });
+  return { html, act, reload, onOpen: reload };
+}

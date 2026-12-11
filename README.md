@@ -41,6 +41,14 @@ The app is not code-signed yet. **Windows:** SmartScreen → *More info* → *Ru
 
 ---
 
+## Phone remote — control your PC from your phone
+
+Install the **Mirrotex Remote** app (Android APK / iOS, from [Releases](https://github.com/CodersCircle/mirrotex/releases)), open the desktop app → **More → Phone remote → Pair a new phone**, and scan the QR code. You get a live (not screenshot) view of your PC with touch control: tap, drag, two-finger scroll, right-click, on-screen keyboard and IDE shortcut keys — so you can drive your editor and AI agent from anywhere.
+
+- **Wi-Fi and internet, automatically** — the phone tries your LAN first and falls back to the internet relay; it reconnects by itself.
+- **Private** — video and input go peer-to-peer over encrypted WebRTC; the relay only passes signed signalling messages. Run your own relay from [`relay/`](relay).
+- Per-phone **View only** switch, multi-monitor picker, runs from the tray when the window is closed.
+
 ## Features
 
 | | |

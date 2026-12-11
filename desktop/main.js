@@ -1,11 +1,13 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, clipboard, nativeImage, shell, webContents, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, nativeImage, shell, webContents, Menu, Tray } = require('electron');
 const path = require('path');
 const { Mirrotex } = require('../core');
 
+// WebRTC: advertise real LAN IPs (not mDNS names) so phones on the same Wi-Fi can connect directly
+app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 
-let win, core;
+let win, core, remote, tray, quitting = false;
 const send = (e, p) => { if (win && !win.isDestroyed()) win.webContents.send('mx-event', e, p); };
 
 function createWindow() {
@@ -43,13 +45,25 @@ app.whenReady().then(() => {
       // Standalone app: the clipboard (already filled by core) is the "attachment" target.
     },
   });
+  remote = require('./remote')({ dataDir: core.store.dir, send });
   ipcMain.handle('mx', async (_e, method, args) => {
+    if (method.startsWith('remote.') && remote.api[method.slice(7)]) return remote.api[method.slice(7)](args || {});
     if (method.startsWith('web.') && web[method.slice(4)]) return web[method.slice(4)](args || {});
     return core.invoke(method, args || {});
   });
   core.start();
+  remote.start();
   createWindow();
+  // Keep serving paired phones when the window is closed: hide to the tray instead of quitting.
+  win.on('close', (e) => { if (!quitting && remote.hasDevices()) { e.preventDefault(); win.hide(); } });
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'icon.png')).resize({ width: 18, height: 18 }));
+    tray.setToolTip('Mirrotex — phone remote is on');
+    tray.on('click', () => { win.show(); win.focus(); });
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open Mirrotex', click: () => { win.show(); win.focus(); } }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]));
+  } catch (_) {}
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-app.on('window-all-closed', () => { if (core) core.dispose(); app.quit(); });
+app.on('second-instance', () => { if (win) { if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('before-quit', () => { quitting = true; });
+app.on('window-all-closed', () => { if (remote) remote.stop(); if (core) core.dispose(); app.quit(); });

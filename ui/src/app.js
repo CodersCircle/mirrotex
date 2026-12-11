@@ -2,6 +2,7 @@ import './style.css';
 import { icon } from './icons.js';
 import { H264Player } from './h264.js';
 import { findShift, fixedBottom } from './stitch.js';
+import { createRemote } from './remote.js';
 
 const MX = window.MX;
 const $ = (s, r = document) => r.querySelector(s);
@@ -21,6 +22,7 @@ const S = {
   web: null, mode: 'operate', rec: null, ripples: [], sheet: null, setOpen: null, busy: false, fileDir: '/sdcard', platform: 'win32', crop: null,
 };
 const CAPS = MX.caps || {};
+let remote = null; // phone → PC remote (desktop app only), created once the sheet helpers exist
 
 /* ------------------------------------------------------------------ skeleton */
 const SKIN_SVG = `<svg class="skin" viewBox="466 394 1068 2152" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M1515.373,736h-2.023V523.86c0-70.339-57.021-127.36-127.359-127.36H614.009c-70.339,0-127.36,57.021-127.36,127.36V736h-2.022c-9.183,0-16.627,7.444-16.627,16.627v146.745c0,9.183,7.444,16.627,16.627,16.627h2.022v35h-2.022c-9.183,0-16.627,7.444-16.627,16.627v146.745c0,9.183,7.444,16.627,16.627,16.627h2.022v1285.141c0,70.338,57.021,127.359,127.36,127.359h771.981c70.339,0,127.359-57.021,127.359-127.359V1006h2.023c9.183,0,16.627-7.444,16.627-16.627V752.627C1532,743.444,1524.556,736,1515.373,736z M1372.846,2512H627.154c-57.131,0-103.444-46.313-103.444-103.444V531.444C523.71,474.314,570.023,428,627.154,428h745.691c57.13,0,103.443,46.313,103.443,103.444v1877.111C1476.289,2465.687,1429.976,2512,1372.846,2512z"/></svg>`;
@@ -560,6 +562,7 @@ async function openWeb(raw, presetIdx = S.cfg.preset) {
   closeSheet(); renderTopState(); layout();
 }
 window.__mx = { openWeb };
+if (CAPS.remote) remote = createRemote({ MX, icon, esc, toast, refresh: () => { if (S.sheet === 'remote') renderSheet(); } });
 function closeWeb(silent) {
   const wrap = $('#webwrap'); wrap.innerHTML = ''; wrap.hidden = true; cv.style.display = ''; S.web = null;
   if (!silent) { renderTopState(); const d = S.devices.find((x) => x.state === 'device'); if (d) selectDevice(d.id); layout(); }
@@ -628,8 +631,10 @@ const SHEETS = {
     ${row2('logcat', 'bug', 'b', 'ADB Logcat', 'Real-time Android device logs')}
     ${row2('shell', 'terminal', 'y', 'ADB Shell', 'Run commands, screenshots, and more')}
     ${row2('web', 'globe', '', 'Web / Flutter app', 'Open localhost or any live domain')}
+    ${CAPS.remote ? row2('remote', 'sync', 'b', 'Phone remote', 'See and control this PC from your phone') : ''}
     <div class="sec">Quick Controls</div>${quick()}</div>`,
   settings: () => settingsHtml(),
+  remote: () => (remote ? remote.html() : ''),
   devices: () => `<header>Devices<button data-act="close">${icon('close', 18)}</button></header><div class="body">
     ${S.devices.length ? S.devices.map((d) => `<button class="dev-row${d.id === S.dev && !S.web ? ' sel' : ''}" data-act="pick" data-id="${esc(d.id)}" ${d.state !== 'device' ? 'disabled' : ''}>
         <span class="ic">${icon(d.platform === 'ios' ? 'apple' : 'phone', 20)}</span><span><b>${esc(d.name)}</b><small>${d.platform === 'ios' ? 'iPhone · view only' : d.wireless ? 'Android · wireless' : 'Android · USB'}</small></span>
@@ -653,6 +658,7 @@ async function openSheet(name) {
   S.sheet = name; renderSheet(); $('#sheet').classList.add('show'); $('#scrim').classList.add('show');
   if (name === 'more') refreshCtl();
   if (name === 'files') loadFiles(S.fileDir);
+  if (name === 'remote' && remote) remote.onOpen();
   if (name === 'logcat') MX.invoke('logcatStart', { id: S.dev });
   if (name === 'web') {
     setTimeout(() => $('#urlIn') && $('#urlIn').focus(), 150);
@@ -715,6 +721,8 @@ document.addEventListener('click', async (e) => {
   switch (act) {
     case 'close': closeSheet(); break;
     case 'web': openSheet('web'); break;
+    case 'remote': openSheet('remote'); break;
+    case 'rmon': case 'rmpair': case 'rmcancel': case 'rmcopy': case 'rmdel': case 'rmctl': case 'rmrelay': remote && remote.act(act, d); break;
     case 'files': case 'logcat': case 'shell': if (!isAndroid()) return toast('Select an Android device first', true); if (act === 'logcat') logLines = []; openSheet(act); break;
     case 'pick': closeSheet(); selectDevice(d.id); break;
     case 'preset': save({ preset: +d.i }); if (S.web) openWeb(S.web.url, +d.i); else renderSheet(); break;
