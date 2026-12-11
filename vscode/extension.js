@@ -22,6 +22,17 @@ async function attach(item) {
   const cfg = vscode.workspace.getConfiguration('mirrotex');
   if (!cfg.get('autoAttach', true)) return null;
   const all = await vscode.commands.getCommands(true);
+  // Claude Code: attach the screenshot file as an @-mention in its chat box
+  if (all.includes('claude-vscode.addToChat') && item && item.files && item.files[0]) {
+    try {
+      await vscode.commands.executeCommand('claude-vscode.sidebar.open').then(undefined, () => {});
+      await new Promise((r) => setTimeout(r, 400));
+      const uri = vscode.Uri.file(item.files[0]);
+      await vscode.commands.executeCommand('claude-vscode.addToChat', uri, [uri]);
+      out.appendLine('attach: Claude Code @-mention ' + item.files[0]);
+      return 'Copied & attached to Claude chat';
+    } catch (e) { out.appendLine('claude attach failed: ' + e.message); }
+  }
   let cmd = cfg.get('chatFocusCommand', '');
   if (!cmd) for (const re of CHAT_HINTS) { cmd = all.find((c) => re.test(c)) || ''; if (cmd) break; }
   if (!cmd || !all.includes(cmd)) return 'Copied to clipboard — paste into your chat (Ctrl/Cmd+V)';
