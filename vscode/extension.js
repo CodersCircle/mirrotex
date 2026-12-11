@@ -16,7 +16,7 @@ function norm(v) { // make Buffers structured-clone friendly
 }
 function broadcast(e, p) { const m = { t: 'ev', e, p: norm(p) }; for (const w of views) w.postMessage(m); }
 
-const CHAT_HINTS = [/claude.*(focus|open|sidebar)/i, /antigravity.*(agent|chat).*(focus|open)/i, /(agent|chat).*(focus)$/i, /workbench\.panel\.chat\.view\.copilot\.focus/];
+const CHAT_HINTS = [/^antigravity\.openAgent$/, /^antigravity\.toggleChatFocus$/, /^antigravity\.openChatView$/, /claude.*(focus|open|sidebar)/i, /antigravity.*(agent|chat).*(focus|open)/i, /(agent|chat).*(focus)$/i, /workbench\.panel\.chat\.view\.copilot\.focus/];
 
 async function attach(item) {
   const cfg = vscode.workspace.getConfiguration('mirrotex');
@@ -32,6 +32,9 @@ async function attach(item) {
       out.appendLine('attach: Claude Code @-mention ' + item.files[0]);
       return 'Copied & attached to Claude chat';
     } catch (e) { out.appendLine('claude attach failed: ' + e.message); }
+  }
+  if (all.includes('antigravity.addContext') && item && item.files && item.files[0]) {
+    try { await vscode.commands.executeCommand('antigravity.addContext', vscode.Uri.file(item.files[0])); out.appendLine('attach: antigravity.addContext'); } catch (e) { out.appendLine('addContext failed: ' + e.message); }
   }
   let cmd = cfg.get('chatFocusCommand', '');
   if (!cmd) for (const re of CHAT_HINTS) { cmd = all.find((c) => re.test(c)) || ''; if (cmd) break; }
