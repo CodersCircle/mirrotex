@@ -1,4 +1,7 @@
 # Changelog
+## 0.1.3
+- Faster captures: the screen name is read in the background and cached, so it no longer delays screenshots (about 1 s instead of 3-5 s).
+
 ## 0.1.2
 - Capture file names now describe the open screen (e.g. `crop-of-guru-app.png`, `screenshot-of-complete-your-profile.png`).
 - Chat attach fixed: VS Code Chat/Copilot, Claude Code and Antigravity.

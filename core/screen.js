@@ -25,15 +25,15 @@ function titleFromDump(xml, height) {
   return out.length ? out[0].text : '';
 }
 
-async function androidLabel(id) {
+async function androidLabel(id, quick) {
   let pkg = '', act = '';
   try {
     const w = String(await adb(id, ['shell', 'dumpsys window | grep -m1 mCurrentFocus'], { timeout: 4000, allowFail: true }));
     const m = /([\w.]+)\/([\w.$]+)\}/.exec(w); if (m) { pkg = m[1]; act = m[2].replace(pkg, '').replace(/^\./, ''); }
   } catch (_) {}
   let title = '';
-  try {
-    const xml = String(await adb(id, ['exec-out', 'uiautomator', 'dump', '/dev/tty'], { timeout: 4500, allowFail: true }));
+  if (!quick) try {
+    const xml = String(await adb(id, ['exec-out', 'uiautomator', 'dump', '/dev/tty'], { timeout: 3500, allowFail: true }));
     const h = +((/bounds="\[0,0\]\[\d+,(\d+)\]"/.exec(xml) || [])[1] || 2400);
     title = titleFromDump(xml, h);
   } catch (_) {}
@@ -49,7 +49,7 @@ async function label(ctx) {
   }
   if (ctx.platform === 'ios') return { title: ctx.name || 'iphone', slug: slug(ctx.name || 'iphone') };
   if (!ctx.id) return { title: '', slug: '' };
-  return androidLabel(ctx.id);
+  return androidLabel(ctx.id, ctx.quick);
 }
 
 module.exports = { label, slug, titleFromDump };

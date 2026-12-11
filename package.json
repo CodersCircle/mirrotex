@@ -1,6 +1,6 @@
 {
   "name": "mirrotex",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Mirrotex â€” mirror, capture and record Android, iPhone and web apps from your desktop or IDE",
   "main": "desktop/main.js",
   "scripts": {

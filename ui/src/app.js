@@ -302,14 +302,32 @@ async function grab() {
   return toU8(await MX.invoke('rawShot', { id: S.dev }));
 }
 
-async function screenLabel() {
-  try {
-    const wv = S.web && CAPS.webview ? $('#webwrap').firstElementChild : null;
-    return await Promise.race([MX.invoke('screenLabel', { id: S.dev, web: S.web ? { url: S.web.url, title: wv && wv.getTitle ? wv.getTitle() : '' } : null, platform: (curDevice() || {}).platform, name: (curDevice() || {}).name }), new Promise((r) => setTimeout(() => r({}), 5500))]);
-  } catch (_) { return {}; }
+let labP = null;
+function webInfo() { const wv = S.web && CAPS.webview ? $('#webwrap').firstElementChild : null; return S.web ? { url: S.web.url, title: wv && wv.getTitle ? wv.getTitle() : '' } : null; }
+function screenLabel(quick) {
+  const d = curDevice() || {};
+  return MX.invoke('screenLabel', { id: S.dev, web: webInfo(), platform: d.platform, name: d.name, quick: !!quick }).catch(() => ({}));
+}
+/* Screen name: a quick check (app + activity, ~100 ms) runs alongside the capture; the slower on-screen
+   title read (uiautomator, ~2 s) runs in the background and is cached per screen, so it never delays a capture. */
+let labCache = null;
+function beginLabel() {
+  labP = screenLabel(true).then((q) => {
+    const key = (q.app || '') + '/' + (q.activity || '') + '/' + (S.web ? S.web.url : '');
+    if ((!labCache || labCache.key !== key || Date.now() - labCache.t > 30000) && S.dev && !S.web) {
+      labCache = { key, t: Date.now(), lab: q, pending: true };
+      screenLabel(false).then((f) => { if (labCache && labCache.key === key) labCache = { key, t: Date.now(), lab: f && f.slug ? f : q }; });
+    }
+    return Object.assign({}, q, { key });
+  });
+  return labP;
+}
+async function takeLabel(p) {
+  const q = (await (p || labP || beginLabel())) || {};
+  return (labCache && labCache.key === q.key && labCache.lab && labCache.lab.slug) ? labCache.lab : q;
 }
 async function persistShot(kind, src, title) {
-  const lab = await screenLabel();
+  const lab = await takeLabel();
   const canvas = src.getContext ? src : await bmpCanvas(src);
   const blob = await canvasBlob(canvas);
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -319,6 +337,7 @@ async function persistShot(kind, src, title) {
 }
 
 async function shotFull() {
+  beginLabel();
   if (S.busy) return;
   busy('Capturing…');
   try { const bmp = await toBitmap(await grab()); await persistShot('shot', bmp, 'Screenshot'); bmp.close(); }
@@ -328,6 +347,7 @@ async function shotFull() {
 
 /* --- crop --- */
 function startCrop() {
+  beginLabel();
   if (S.mode === 'crop') return endCrop();
   S.mode = 'crop'; S.crop = { r: null }; fx.classList.add('active'); fx.style.cursor = 'crosshair';
   $('#bCrop').classList.add('on'); toast('Drag over the screen area to capture · Esc to cancel'); requestAnimationFrame(drawFx);
@@ -369,6 +389,7 @@ async function scrollStep() {
   await sleep(950); return (y1 - y2) / L.h;
 }
 async function shotLong() {
+  beginLabel();
   if (S.busy) return;
   if (S.web && !CAPS.webview) return longWebHeadless();
   if (!S.web && !isAndroid()) return toast('Long screenshot needs an Android device or web preview (iPhone is view-only)', true);
@@ -453,7 +474,7 @@ async function toggleRecord() {
   const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5e6 });
   const chunks = []; mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   mr.start(1000);
-  const rec = S.rec = { labP: screenLabel(), t0: performance.now(), canvas, events: [], frames: [], mr, chunks, timer, stopAlive: () => { alive = false; } };
+  const rec = S.rec = { labP: beginLabel(), t0: performance.now(), canvas, events: [], frames: [], mr, chunks, timer, stopAlive: () => { alive = false; } };
   rec.periodic = setInterval(() => sampleFrame(null), 1800);
   sampleFrame(null);
   $('#bRec').classList.add('on'); $('#nRec').classList.add('on'); $('#bRec span').textContent = 'Stop';
@@ -472,7 +493,7 @@ async function stopRecord() {
     const video = new Uint8Array(await new Blob(r.chunks, { type: 'video/webm' }).arrayBuffer());
     const dur = performance.now() - r.t0;
     const { sheets, timeline, thumb } = await buildStoryboard(r, dur);
-    const lab = (await r.labP) || {};
+    const lab = (await takeLabel(r.labP)) || {};
     const res = await call('saveRecording', { video, sheets, timeline: lab.title ? timeline.replace('# Mirrotex screen recording', `# Mirrotex screen recording\n\n- Screen at start: ${lab.title}${lab.app ? ' (' + lab.app + ')' : ''}`) : timeline, thumb, slug: lab.slug, title: `Recording ${fmtT(dur)}${lab.title ? ' · ' + lab.title : ''}` });
     toast((res.note || 'Saved') + ' · storyboard + timeline for AI');
   } catch (e) { toast(String(e.message || e), true); } finally { busy(false); }
