@@ -26,6 +26,21 @@ Android · iPhone · Web / Flutter &nbsp;|&nbsp; Windows · macOS · VS Code · 
 
 Debugging a mobile app usually means juggling a phone, a mirroring tool, a screenshot tool and an AI chat. Mirrotex puts them in one place: plug in a device, see it live, and every capture lands on your clipboard (and in your AI agent chat) in one click.
 
+## Desktop app (Windows / macOS)
+
+Go to the **[download page](https://mirrotex.coderscircle.in)** or pick a file from the [latest release](https://github.com/CodersCircle/mirrotex/releases/latest):
+
+| Platform | File | Notes |
+|---|---|---|
+| Windows 10 / 11 (64-bit) | [`Mirrotex-Setup.exe`](https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-Setup.exe) | Installer |
+| Windows 10 / 11 (64-bit) | [`Mirrotex-Portable.exe`](https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-Portable.exe) | No install, just run |
+| macOS — Apple Silicon (M1/M2/M3/M4) | [`Mirrotex-macOS-arm64.dmg`](https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-macOS-arm64.dmg) | Open the DMG, drag to Applications |
+| macOS — Intel | [`Mirrotex-macOS-x64.dmg`](https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-macOS-x64.dmg) | Open the DMG, drag to Applications |
+
+The app is not code-signed yet. **Windows:** SmartScreen → *More info* → *Run anyway*. **macOS:** right-click the app → *Open* on first launch.
+
+---
+
 ## Features
 
 | | |
@@ -43,19 +58,6 @@ Debugging a mobile app usually means juggling a phone, a mirroring tool, a scree
 | **Device skin** | Optional phone frame with customisable colour and background gradient. |
 
 ## Install
-
-### Desktop app (Windows / macOS)
-
-Go to the **[download page](https://mirrotex.coderscircle.in)** or pick a file from the [latest release](https://github.com/CodersCircle/mirrotex/releases/latest):
-
-| Platform | File | Notes |
-|---|---|---|
-| Windows 10 / 11 (64-bit) | [`Mirrotex-Setup.exe`](https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-Setup.exe) | Installer |
-| Windows 10 / 11 (64-bit) | [`Mirrotex-Portable.exe`](https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-Portable.exe) | No install, just run |
-| macOS — Apple Silicon (M1/M2/M3/M4) | [`Mirrotex-macOS-arm64.dmg`](https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-macOS-arm64.dmg) | Open the DMG, drag to Applications |
-| macOS — Intel | [`Mirrotex-macOS-x64.dmg`](https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-macOS-x64.dmg) | Open the DMG, drag to Applications |
-
-The app is not code-signed yet. **Windows:** SmartScreen → *More info* → *Run anyway*. **macOS:** right-click the app → *Open* on first launch.
 
 ### IDE plugin (VS Code · Antigravity · Cursor · other VS Code forks)
 
