@@ -30,7 +30,8 @@ jobs:
       - run: npm ci
       - run: node scripts/build-vscode.mjs
       - uses: softprops/action-gh-release@v2
-        with: { files: mirrotex.vsix }
+        with: { files: mirrotex.vsix
+          fail_on_unmatched_files: true }
       - name: Publish to VS Code Marketplace
         if: env.VSCE_PAT != ''
         run: npx @vscode/vsce publish --packagePath mirrotex.vsix

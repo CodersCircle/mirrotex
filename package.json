@@ -1,7 +1,7 @@
 {
   "name": "mirrotex",
-  "version": "0.1.0",
-  "description": "Mirrotex — mirror, capture and record Android, iPhone and web apps from your desktop or IDE",
+  "version": "0.1.1",
+  "description": "Mirrotex \u00e2\u20ac\u201d mirror, capture and record Android, iPhone and web apps from your desktop or IDE",
   "main": "desktop/main.js",
   "scripts": {
     "build:ui": "node scripts/build-ui.mjs",
@@ -77,7 +77,20 @@
     "publish": {
       "provider": "github",
       "owner": "CodersCircle",
-      "repo": "mirrotex"
+      "repo": "mirrotex",
+      "releaseType": "release"
+    },
+    "nsis": {
+      "artifactName": "Mirrotex-Setup.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "portable": {
+      "artifactName": "Mirrotex-Portable.${ext}"
+    },
+    "dmg": {
+      "artifactName": "Mirrotex-macOS-${arch}.${ext}"
     }
   },
   "repository": {
