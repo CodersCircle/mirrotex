@@ -14,6 +14,10 @@ Android · iPhone · Web / Flutter &nbsp;|&nbsp; Windows · macOS · VS Code · 
 
 [Download](https://github.com/CodersCircle/mirrotex/releases) · [Website](https://mirrotex.coderscircle.in) · [Report an issue](https://github.com/CodersCircle/mirrotex/issues)
 
+<br>
+
+<img src="docs/demo.gif" alt="Mirrotex demo: live mirror, screenshot to clipboard, device skin, tools" width="300">
+
 </div>
 
 ---

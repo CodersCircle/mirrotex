@@ -1,7 +1,7 @@
 {
   "name": "mirrotex",
   "version": "0.1.0",
-  "description": "Mirrotex \u2014 mirror, capture and record Android, iPhone and web apps from your desktop or IDE",
+  "description": "Mirrotex — mirror, capture and record Android, iPhone and web apps from your desktop or IDE",
   "main": "desktop/main.js",
   "scripts": {
     "build:ui": "node scripts/build-ui.mjs",
@@ -21,7 +21,8 @@
     "@vscode/vsce": "^4.1.1",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "gifenc": "^1.0.3"
   },
   "private": true,
   "build": {
