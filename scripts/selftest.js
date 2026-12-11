@@ -26,6 +26,8 @@ app.whenReady().then(async () => {
     if (step === 'skin') await js('document.querySelector("#nSet").click()').then(() => wait(400)).then(() => js('document.querySelector(\'[data-k=skin]\').click()'));
     if (step === 'rec') await js('document.querySelector("#bRec").click()');
     if (step === 'tap') await js('(()=>{const c=document.querySelector("#cv").getBoundingClientRect();for(const t of ["pointerdown","pointerup"])document.querySelector("#cv").dispatchEvent(new PointerEvent(t,{clientX:c.left+c.width*0.5,clientY:c.top+c.height*0.5,pointerId:1,bubbles:true}))})()');
+    if (step.startsWith('web=')) await js(`window.__mx.openWeb(${JSON.stringify(step.slice(4))})`);
+    if (step === 'dbg') { const wv = await js('(()=>{const w=document.querySelector("webview");const r=w.getBoundingClientRect();return JSON.stringify([r.width,r.height,w.style.cssText, document.querySelector("#webwrap").style.cssText])})()'); console.log('WV', wv); console.log('INNER', await js('document.querySelector("webview").executeJavaScript("innerWidth+\\"x\\"+innerHeight")')); }
     if (step.startsWith('wait')) await wait(+step.slice(4));
     if (step.startsWith('snap')) await shot(step);
     await wait(900);

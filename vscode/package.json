@@ -82,6 +82,7 @@
           "default": true,
           "description": "After every capture, copy it to the clipboard and try to attach it to the AI agent chat."
         },
+        "mirrotex.chatTarget": {"type":"string","enum":["auto","copilot","claude","antigravity"],"default":"auto","description":"Which chat receives screenshots. auto = every installed chat (VS Code Chat/Copilot, Claude Code, Antigravity)."},
         "mirrotex.chatFocusCommand": {
           "type": "string",
           "default": "",

@@ -523,12 +523,14 @@ async function openWeb(raw, presetIdx = S.cfg.preset) {
   const el = document.createElement(CAPS.webview ? 'webview' : 'iframe');
   if (CAPS.webview) { el.setAttribute('partition', 'persist:mirrotex-web'); el.setAttribute('allowpopups', ''); if (P[3]) el.setAttribute('useragent', MOBILE_UA); }
   else el.setAttribute('allow', 'clipboard-read; clipboard-write');
+  if (CAPS.webview) { el.style.cssText = `display:inline-flex;width:${P[1]}px;height:${P[2]}px`; }
   el.setAttribute('src', src);
   if (CAPS.webview) el.addEventListener('dom-ready', () => { try { MX.invoke('web.emulate', { wc: el.getWebContentsId(), w: P[1], h: P[2], mobile: P[3] }); } catch (_) {} }, { once: true });
   wrap.appendChild(el);
   save({ webRecent: [n.url, ...(S.cfg.webRecent || []).filter((u) => u !== n.url)].slice(0, 8), preset: presetIdx });
   closeSheet(); renderTopState(); layout();
 }
+window.__mx = { openWeb };
 function closeWeb(silent) {
   const wrap = $('#webwrap'); wrap.innerHTML = ''; wrap.hidden = true; cv.style.display = ''; S.web = null;
   if (!silent) { renderTopState(); const d = S.devices.find((x) => x.state === 'device'); if (d) selectDevice(d.id); layout(); }

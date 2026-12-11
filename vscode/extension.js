@@ -16,35 +16,27 @@ function norm(v) { // make Buffers structured-clone friendly
 }
 function broadcast(e, p) { const m = { t: 'ev', e, p: norm(p) }; for (const w of views) w.postMessage(m); }
 
-const CHAT_HINTS = [/^antigravity\.openAgent$/, /^antigravity\.toggleChatFocus$/, /^antigravity\.openChatView$/, /claude.*(focus|open|sidebar)/i, /antigravity.*(agent|chat).*(focus|open)/i, /(agent|chat).*(focus)$/i, /workbench\.panel\.chat\.view\.copilot\.focus/];
-
 async function attach(item) {
   const cfg = vscode.workspace.getConfiguration('mirrotex');
   if (!cfg.get('autoAttach', true)) return null;
+  const file = item && item.files && item.files[0];
+  if (!file) return null;
+  const uri = vscode.Uri.file(file);
   const all = await vscode.commands.getCommands(true);
-  // Claude Code: attach the screenshot file as an @-mention in its chat box
-  if (all.includes('claude-vscode.addToChat') && item && item.files && item.files[0]) {
-    try {
-      await vscode.commands.executeCommand('claude-vscode.sidebar.open').then(undefined, () => {});
-      await new Promise((r) => setTimeout(r, 400));
-      const uri = vscode.Uri.file(item.files[0]);
-      await vscode.commands.executeCommand('claude-vscode.addToChat', uri, [uri]);
-      out.appendLine('attach: Claude Code @-mention ' + item.files[0]);
-      return 'Copied & attached to Claude chat';
-    } catch (e) { out.appendLine('claude attach failed: ' + e.message); }
+  const has = (c) => all.includes(c);
+  const target = cfg.get('chatTarget', 'auto');
+  const want = (t) => target === 'auto' || target === t;
+  const done = [];
+  const run = async (name, fn) => { try { await fn(); done.push(name); out.appendLine('attach ok: ' + name + ' ' + file); } catch (e) { out.appendLine('attach failed (' + name + '): ' + e.message); } };
+  const custom = cfg.get('chatFocusCommand', '');
+  if (custom && has(custom)) {
+    await run(custom, async () => { await vscode.commands.executeCommand(custom); await new Promise((r) => setTimeout(r, 350)); await vscode.commands.executeCommand('editor.action.clipboardPasteAction'); });
+  } else {
+    if (want('antigravity') && has('antigravity.addContext')) await run('Antigravity', async () => { await vscode.commands.executeCommand('antigravity.openAgent').then(undefined, () => {}); await vscode.commands.executeCommand('antigravity.addContext', uri); });
+    else if (want('copilot') && has('workbench.action.chat.open')) await run('VS Code Chat', () => vscode.commands.executeCommand('workbench.action.chat.open', { query: '', isPartialQuery: true, attachFiles: [uri] }));
+    if (want('claude') && has('claude-vscode.addToChat')) await run('Claude Code', async () => { await vscode.commands.executeCommand('claude-vscode.sidebar.open').then(undefined, () => {}); await new Promise((r) => setTimeout(r, 400)); await vscode.commands.executeCommand('claude-vscode.addToChat', uri, [uri]); });
   }
-  if (all.includes('antigravity.addContext') && item && item.files && item.files[0]) {
-    try { await vscode.commands.executeCommand('antigravity.addContext', vscode.Uri.file(item.files[0])); out.appendLine('attach: antigravity.addContext'); } catch (e) { out.appendLine('addContext failed: ' + e.message); }
-  }
-  let cmd = cfg.get('chatFocusCommand', '');
-  if (!cmd) for (const re of CHAT_HINTS) { cmd = all.find((c) => re.test(c)) || ''; if (cmd) break; }
-  if (!cmd || !all.includes(cmd)) return 'Copied to clipboard — paste into your chat (Ctrl/Cmd+V)';
-  try {
-    await vscode.commands.executeCommand(cmd);
-    if (cfg.get('autoPaste', true)) { await new Promise((r) => setTimeout(r, 350)); await vscode.commands.executeCommand('editor.action.clipboardPasteAction'); }
-    out.appendLine(`attach: ran ${cmd} (+paste) for ${item.files[0]}`);
-    return 'Copied & sent to chat (if it did not attach, press Ctrl/Cmd+V)';
-  } catch (e) { out.appendLine('attach failed: ' + e.message); return 'Copied to clipboard — paste into your chat (Ctrl/Cmd+V)'; }
+  return done.length ? 'Copied & attached to ' + done.join(' + ') : 'Copied to clipboard — paste into your chat (Ctrl/Cmd+V)';
 }
 
 function getCore() {
