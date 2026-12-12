@@ -35,12 +35,18 @@ function lanAddrs() {
   return out;
 }
 
+function lanMacs() {
+  const out = new Set();
+  for (const list of Object.values(os.networkInterfaces())) for (const i of list || []) if (i.family === 'IPv4' && !i.internal && i.mac && i.mac !== '00:00:00:00:00:00') out.add(i.mac);
+  return [...out];
+}
+
 class RemoteHost extends EventEmitter {
   constructor({ dataDir, name }) {
     super();
     this.file = path.join(dataDir, 'remote.json');
     this.name = name || os.hostname();
-    this.cfg = Object.assign({ hostId: rand(8), relay: DEFAULT_RELAY, turn: '', enabled: true, devices: [] }, this._read());
+    this.cfg = Object.assign({ hostId: rand(8), relay: DEFAULT_RELAY, turn: '', enabled: true, keepAwake: false, devices: [] }, this._read());
     this.sessions = new Map();           // sid -> { sid, dev, kind, ws, name }
     this.relayConns = new Map();         // room -> { ws, state, timer, tries }
     this.lan = { port: 0, server: null, error: '' };
@@ -74,6 +80,7 @@ class RemoteHost extends EventEmitter {
     this.emit('status');
   }
   setEnabled(on) { this.cfg.enabled = !!on; this._save(); this.stop(); if (on) this.start(); }
+  setKeepAwake(on) { this.cfg.keepAwake = !!on; this._save(); this.emit('status'); }
   setTurn(v) { this.cfg.turn = String(v || '').trim(); this._save(); this.emit('status'); }
   setRelay(url) { this.cfg.relay = String(url || '').trim().replace(/\/+$/, ''); this._save(); this.stop(); if (this.cfg.enabled) this.start(); }
 
@@ -171,7 +178,7 @@ class RemoteHost extends EventEmitter {
     const dev = { id: 'd_' + rand(6), name: 'New phone', secret, room: roomOf(secret), pending: true, expires: Date.now() + PAIR_TTL, control: true, added: Date.now() };
     this.cfg.devices.push(dev); this._save();
     this._relayJoin(dev);
-    const payload = { v: 1, n: this.name, h: this.cfg.hostId, s: secret, l: lanAddrs().map((ip) => `ws://${ip}:${this.lan.port || LAN_PORT}`), r: this.cfg.relay, t: this.cfg.turn || undefined };
+    const payload = { v: 1, n: this.name, h: this.cfg.hostId, s: secret, l: lanAddrs().map((ip) => `ws://${ip}:${this.lan.port || LAN_PORT}`), r: this.cfg.relay, t: this.cfg.turn || undefined, m: lanMacs() };
     const code = 'mirrotex://pair?d=' + Buffer.from(JSON.stringify(payload)).toString('base64url');
     const qr = QRCode ? await QRCode.toDataURL(code, { margin: 1, width: 320, color: { dark: '#0b0b10', light: '#ffffff' } }) : '';
     this.emit('status');
@@ -192,7 +199,7 @@ class RemoteHost extends EventEmitter {
     const live = new Map([...this.sessions.values()].map((s) => [s.dev.id, s.kind]));
     const relayStates = [...this.relayConns.values()].map((r) => r.state);
     return {
-      enabled: this.cfg.enabled, name: this.name, turn: this.cfg.turn || '',
+      enabled: this.cfg.enabled, keepAwake: !!this.cfg.keepAwake, macs: lanMacs(), name: this.name, turn: this.cfg.turn || '',
       lan: { port: this.lan.port, ips: lanAddrs(), error: this.lan.error },
       relay: { url: this.cfg.relay, state: !this.cfg.relay ? 'off' : relayStates.includes('online') ? 'online' : relayStates.length ? 'offline' : 'idle' },
       pairing: (this.cfg.devices.find((d) => d.pending) || {}).expires || 0,

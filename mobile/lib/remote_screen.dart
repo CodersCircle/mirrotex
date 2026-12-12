@@ -205,9 +205,13 @@ class _RemoteScreenState extends State<RemoteScreen> {
     }
     final r = _vr;
     if (_relative) {
-      // acceleration for fast swipes; the small pad is amplified so a short swipe crosses the screen
-      final k = (1 + (d.distance / 14).clamp(0.0, 2.5)) * (_padGesture ? 3.0 : 1.0);
-      _cursor = Offset((_cursor.dx + d.dx * k / (r.width * _zoom)).clamp(0.0, 1.0), (_cursor.dy + d.dy * k / (r.height * _zoom)).clamp(0.0, 1.0));
+      // Natural speed: about 650 dp of finger travel crosses the whole PC screen at a slow pace, with gentle acceleration for
+      // quick flicks (like a laptop trackpad). Independent of the pad/view size; finer when zoomed in.
+      const ref = 650.0;
+      final accel = 1 + (d.distance / 9).clamp(0.0, 1.8);
+      final fx = accel / (ref * _zoom);
+      final fy = accel / (ref * (r.height / r.width) * _zoom);
+      _cursor = Offset((_cursor.dx + d.dx * fx).clamp(0.0, 1.0), (_cursor.dy + d.dy * fy).clamp(0.0, 1.0));
     } else {
       _cursor = _norm(e.localPosition);
     }
@@ -363,11 +367,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
             onTap: f,
             child: Container(
               constraints: const BoxConstraints(minWidth: 40),
-              padding: const EdgeInsets.symmetric(horizontal: 11),
-              alignment: Alignment.center,
-              child: icon != null
-                  ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])
-                  : Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (icon != null) ...[Icon(icon, size: 16), const SizedBox(width: 5)],
+                Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              ]),
             ),
           ),
         ),
@@ -375,33 +379,45 @@ class _RemoteScreenState extends State<RemoteScreen> {
 
   Widget get _sep => const Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 12), child: VerticalDivider(width: 1, color: Colors.white24));
 
-  Widget Function(String, String, {List<String> mods}) get _k => (String l, String key, {List<String> mods = const []}) => _chip(l, () => _key(key, mods: mods));
 
-  /// Every key a phone keyboard lacks.
-  List<Widget> _keyItems() {
-    final k = _k;
+  Widget _cell(String label, VoidCallback f, {bool on = false}) => Padding(
+        padding: const EdgeInsets.all(2),
+        child: Material(
+          color: on ? const Color(0xFF7B45F6) : const Color(0xFF22222C),
+          borderRadius: BorderRadius.circular(7),
+          child: InkWell(borderRadius: BorderRadius.circular(7), onTap: f, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)))))),
+        ),
+      );
+
+  /// Core keys a phone keyboard lacks (shown as a small two-column block in landscape).
+  List<Widget> _mainKeys(Widget Function(String, VoidCallback, {bool on}) w) {
+    Widget k(String l, String key, {List<String> mods = const []}) => w(l, () => _key(key, mods: mods), on: false);
     return [
-      _chip('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
-      _chip('Alt', () => setState(() => _alt = !_alt), on: _alt),
-      _chip('Shift', () => setState(() => _shift = !_shift), on: _shift),
+      w('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
+      w('Alt', () => setState(() => _alt = !_alt), on: _alt),
+      w('Shift', () => setState(() => _shift = !_shift), on: _shift),
       k('Win', 'Meta'),
-      _sep,
       k('Esc', 'Escape'), k('Tab', 'Tab'), k('Enter', 'Enter'), k('Back', 'Backspace'), k('Del', 'Delete'), k('Space', 'Space'),
-      _sep,
       k('↑', 'ArrowUp'), k('↓', 'ArrowDown'), k('←', 'ArrowLeft'), k('→', 'ArrowRight'),
       k('Home', 'Home'), k('End', 'End'), k('PgUp', 'PageUp'), k('PgDn', 'PageDown'), k('Ins', 'Insert'),
-      _sep,
+    ];
+  }
+
+  /// Shortcuts and function keys.
+  List<Widget> _otherKeys(Widget Function(String, VoidCallback, {bool on}) w) {
+    Widget k(String l, String key, {List<String> mods = const []}) => w(l, () => _key(key, mods: mods), on: false);
+    return [
       k('Copy', 'c', mods: ['ctrl']), k('Paste', 'v', mods: ['ctrl']), k('Cut', 'x', mods: ['ctrl']), k('Undo', 'z', mods: ['ctrl']), k('Redo', 'y', mods: ['ctrl']),
       k('Select all', 'a', mods: ['ctrl']), k('Save', 's', mods: ['ctrl']), k('Find', 'f', mods: ['ctrl']),
-      _sep,
       k('Palette', 'p', mods: ['ctrl', 'shift']), k('Quick open', 'p', mods: ['ctrl']), k('Terminal', '`', mods: ['ctrl']), k('Sidebar', 'b', mods: ['ctrl']),
       k('Chat', 'i', mods: ['ctrl']), k('Comment', '/', mods: ['ctrl']), k('Close tab', 'w', mods: ['ctrl']), k('New tab', 't', mods: ['ctrl']),
-      _sep,
       k('Alt+Tab', 'Tab', mods: ['alt']), k('Win+D', 'd', mods: ['meta']), k('Win+L', 'l', mods: ['meta']), k('Alt+F4', 'F4', mods: ['alt']), k('Ctrl+Alt+T', 't', mods: ['ctrl', 'alt']),
-      _sep,
       for (var i = 1; i <= 12; i++) k('F$i', 'F$i'),
     ];
   }
+
+  /// Portrait: everything in one sideways-scrolling row.
+  List<Widget> _keyItems() => [..._mainKeys((l, f, {bool on = false}) => _chip(l, f, on: on)), _sep, ..._otherKeys((l, f, {bool on = false}) => _chip(l, f, on: on))];
 
   /// Tools: on-screen keyboard, screenshot, file share, clipboard.
   List<Widget> _toolItems() => [
@@ -597,24 +613,38 @@ class _RemoteScreenState extends State<RemoteScreen> {
           onKeyEvent: _hwKey,
           child: OrientationBuilder(builder: (ctx, o) {
             if (o == Orientation.landscape) {
-              // screen on the left; keys (vertical), then trackpad, then tools on the right
+              // [ screen ]  [ small 2-column key block ]  [ square trackpad + tools & other keys underneath ]
+              final w = MediaQuery.of(ctx).size.width;
+              final padW = (w * .27).clamp(170.0, 260.0);
               return Column(children: [
                 if (!_full) _header(live),
                 Expanded(
                   child: Row(children: [
                     Expanded(child: _screenView(live)),
                     if (keys)
-                      SizedBox(
-                        width: (MediaQuery.of(ctx).size.width * .38).clamp(250.0, 380.0),
-                        child: Container(
-                          color: const Color(0xFF0B0B10),
-                          child: Column(children: [
-                            Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(4, 4, 4, 0), child: Wrap(children: [..._keyItems().map((w) => w is Padding && w.child is Material ? SizedBox(height: 44, child: w) : const SizedBox(width: 6, height: 44))]))),
-                            if (_kbOpen) _typingField(),
-                            SizedBox(height: 110, child: _pad()),
-                            _row(_toolItems(), h: 46),
-                          ]),
+                      Container(
+                        width: 128,
+                        color: const Color(0xFF0B0B10),
+                        child: GridView(
+                          padding: const EdgeInsets.all(4),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisExtent: 38),
+                          children: _mainKeys(_cell),
                         ),
+                      ),
+                    if (keys)
+                      Container(
+                        width: padW,
+                        color: const Color(0xFF0B0B10),
+                        child: Column(children: [
+                          if (_kbOpen) _typingField(),
+                          SizedBox(width: padW, height: padW, child: _pad()),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(4),
+                              child: Wrap(children: [..._toolItems(), ..._otherKeys((l, f, {bool on = false}) => _chip(l, f, on: on))]),
+                            ),
+                          ),
+                        ]),
                       ),
                   ]),
                 ),

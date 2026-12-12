@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'models.dart';
 import 'probe.dart';
+import 'wake.dart';
 import 'remote_screen.dart';
 import 'scan_screen.dart';
 
@@ -119,6 +120,17 @@ class _HomeState extends State<Home> {
     if (code != null && code.trim().isNotEmpty) _pair(code);
   }
 
+  Future<void> _wake(Pc pc) async {
+    final msg = ScaffoldMessenger.of(context);
+    if (pc.macs.isEmpty) {
+      msg.showSnackBar(const SnackBar(content: Text('Connect to this PC once (while it is on) so the app can learn how to wake it.')));
+      return;
+    }
+    await wakePc(pc);
+    msg.showSnackBar(const SnackBar(content: Text('Wake signal sent. Works on the same Wi-Fi/LAN if the PC allows Wake-on-LAN. Give it ~20 s.')));
+    Future.delayed(const Duration(seconds: 20), _refresh);
+  }
+
   Widget _statusLine(Pc pc) {
     final p = _pres[pc.id] ?? Presence.unknown;
     final (color, text) = switch (p) {
@@ -171,16 +183,21 @@ class _HomeState extends State<Home> {
                       leading: const CircleAvatar(backgroundColor: Color(0x337B45F6), child: Icon(Icons.computer_rounded, color: kPrimary)),
                       title: Text(pc.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: _statusLine(pc),
-                      trailing: PopupMenuButton<String>(
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (_pres[pc.id] == Presence.offline)
+                          TextButton.icon(onPressed: () => _wake(pc), icon: const Icon(Icons.power_settings_new_rounded, size: 18), label: const Text('Wake')),
+                        PopupMenuButton<String>(
                         onSelected: (v) async {
+                          if (v == 'wake') _wake(pc);
                           if (v == 'rm') {
                             pcs.remove(pc);
                             await Store.save(pcs);
                             setState(() {});
                           }
                         },
-                        itemBuilder: (_) => const [PopupMenuItem(value: 'rm', child: Text('Forget this PC'))],
+                        itemBuilder: (_) => const [PopupMenuItem(value: 'wake', child: Text('Wake PC (same Wi-Fi)')), PopupMenuItem(value: 'rm', child: Text('Forget this PC'))],
                       ),
+                      ]),
                       onTap: () => _open(pc),
                     ),
                   ),

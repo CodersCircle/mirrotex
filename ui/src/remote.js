@@ -4,7 +4,10 @@ const STUN = { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:1
 // TURN is entered as  turn:host:3478,user,password  (optional; needed on strict mobile networks)
 const iceFor = (turn) => { const [url, username, credential] = String(turn || '').split(',').map((x) => x.trim()); return url ? [STUN, { urls: [url], username, credential }] : [STUN]; };
 
+import { createViewer } from './viewer.js';
+
 export function createRemote({ MX, icon, esc, toast, refresh }) {
+  const viewer = createViewer({ MX, esc, toast, refresh });
   let xfer = null; // { name, pct } while an app is being sent to a phone
   let status = null, pairing = null, countdown = null, srcs = [], screenIdx = 0, stream = null, streamIdx = -1;
   const sess = new Map(); // sid -> { pc, ch, name }
@@ -50,7 +53,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     s.ch.onmessage = onMsg; s.mv.onmessage = onMsg;
     s.ch.onopen = async () => {
       const inj = await MX.invoke('remote.injectorInfo').catch(() => ({ ok: false }));
-      send(s, { t: 'info', host: status ? status.name : '', screens: srcs.map((x) => ({ i: x.i, w: x.w, h: x.h, primary: x.primary })), cur: screenIdx, control: device.control, inj: inj.ok });
+      send(s, { t: 'info', host: status ? status.name : '', macs: status ? status.macs : undefined, screens: srcs.map((x) => ({ i: x.i, w: x.w, h: x.h, primary: x.primary })), cur: screenIdx, control: device.control, inj: inj.ok });
       for (const sd of pc.getSenders()) tune(sd);
     };
     pc.onicecandidate = (e) => { if (e.candidate) sig(sid, 'ice', JSON.stringify(e.candidate)); };
@@ -140,6 +143,8 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
       <span style="display:flex;gap:6px;align-items:center"><button class="opt${d.control ? ' on' : ''}" data-act="rmctl" data-id="${esc(d.id)}" data-on="${d.control ? 0 : 1}" title="Allow this phone to control the PC">${d.control ? 'Control on' : 'View only'}</button><button class="ib" data-act="rmdel" data-id="${esc(d.id)}" title="Remove phone">${icon('trash', 16)}</button></span></div>`;
     return `<header>Phone remote<button data-act="close">${icon('close', 18)}</button></header><div class="body">
       <p style="color:var(--muted);margin:0 0 8px">See and control this PC from the Mirrotex phone app — live, no screenshots. Works on Wi-Fi and over the internet; it switches automatically.</p>
+      <div class="row2" style="padding:6px 0"><span class="ic">${icon('sync', 20)}</span><span><b>Keep this PC awake</b><small>Stops sleep so your phone or another PC can always connect</small></span>
+        <button class="opt${st && st.keepAwake ? ' on' : ''}" data-act="rmawake" data-on="${st && st.keepAwake ? 0 : 1}">${st && st.keepAwake ? 'On' : 'Off'}</button></div>
       <div class="row2" style="padding:6px 0"><span class="ic">${icon('globe', 20)}</span><span><b>Allow phone connections</b><small>Keeps running in the tray when the window is closed</small></span>
         <button class="opt${on ? ' on' : ''}" data-act="rmon" data-on="${on ? 0 : 1}">${on ? 'On' : 'Off'}</button></div>
       ${on && st ? `<div class="chips" style="margin:2px 0 10px">${chip(st.lan.port, st.lan.port ? 'Wi-Fi ' + (st.lan.ips[0] || '') + ':' + st.lan.port : 'Wi-Fi unavailable')}${chip(relay.state === 'online', 'Internet ' + (relay.state === 'online' ? 'ready' : relay.state === 'idle' ? 'on pairing' : 'unreachable'))}</div>` : ''}
@@ -147,6 +152,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
           <div class="field" style="margin-top:8px"><input id="rmCode" readonly value="${esc(pairing.code)}" onclick="this.select()"><button class="cta" data-act="rmcopy" title="Copy pairing link">${icon('copy', 16)}</button></div>
           <button class="opt" data-act="rmcancel">Cancel</button></div></div>`
         : `<button class="cta wide" data-act="rmpair" ${on ? '' : 'disabled'}>${icon('phone', 16)} Pair a new phone</button>`}
+      ${viewer.html()}
       <div class="sec">Send a file or app to your phone</div>
       <div class="drop" id="rmDrop" data-act="rmpick" style="cursor:pointer"><div class="cloud">${icon('upload', 26)}</div>${xfer ? `<b>Sending ${esc(xfer.name)} — ${xfer.pct}%</b>` : '<b>Drop a file or .apk here</b>or click to choose'}<br><small>${canSend() ? 'Phone connected — goes straight to it, then confirm the install on the phone' : 'Open Mirrotex Remote on the phone and connect to this PC first'}</small></div>
       <input type="file" id="rmApk" hidden>
@@ -166,6 +172,8 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     if (a === 'rmpair') { try { pairing = await MX.invoke('remote.pair'); } catch (e) { return toast(String(e.message || e), true); } refresh(); clearInterval(countdown); countdown = setInterval(() => { const el = document.getElementById('rmLeft'); if (!el || !pairing) return clearInterval(countdown); if (pairing.expires <= Date.now()) { pairing = null; reload(); } else el.textContent = left(pairing.expires); }, 1000); return; }
     if (a === 'rmcancel') { pairing = null; return run('remote.cancel'); }
     if (a === 'rmcopy') { const v = pairing && pairing.code; try { await navigator.clipboard.writeText(v); toast('Pairing link copied'); } catch (_) { const i = document.getElementById('rmCode'); i && i.select(); document.execCommand('copy'); toast('Pairing link copied'); } return; }
+    if (a.startsWith('rv')) return viewer.act(a, d);
+    if (a === 'rmawake') return run('remote.awake', { on: d.on === '1' });
     if (a === 'rmpick') return document.getElementById('rmApk').click();
     if (a === 'rmdel') return run('remote.remove', { id: d.id });
     if (a === 'rmctl') return run('remote.control', { id: d.id, on: d.on === '1' });
@@ -174,5 +182,5 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
   }
   // a freshly paired phone ends the pairing view
   MX.on('remote:status', (s) => { if (pairing && s.devices.length && !s.pairing) { pairing = null; } });
-  return { html, act, reload, onOpen: reload, canSend, sendFiles };
+  return { html, act, reload: () => { viewer.reload(); return reload(); }, onOpen: () => { viewer.reload(); return reload(); }, canSend, sendFiles };
 }

@@ -1,12 +1,13 @@
 'use strict';
 // Electron side of Mirrotex Remote: owns the RemoteHost (signalling), the input injector and screen-source lookup.
-const { app, screen, desktopCapturer, clipboard, Notification, shell } = require('electron');
+const { app, screen, desktopCapturer, clipboard, Notification, shell, powerSaveBlocker } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const QRCode = require('qrcode');
 const { RemoteHost } = require('../remote/host');
 const { Injector } = require('../remote/input');
+const { RemoteClient } = require('../remote/client');
 
 module.exports = function setupRemote({ dataDir, send }) {
   const host = new RemoteHost({ dataDir: dataDir || path.join(os.homedir(), '.mirrotex'), name: os.hostname() });
@@ -20,7 +21,20 @@ module.exports = function setupRemote({ dataDir, send }) {
     },
   });
 
-  host.on('status', () => send('remote:status', host.status()));
+  // keep the PC (and screen) awake so the phone can always connect
+  let blocker = null;
+  const applyAwake = () => {
+    const want = !!host.cfg.keepAwake;
+    if (want && blocker == null) blocker = powerSaveBlocker.start('prevent-display-sleep');
+    if (!want && blocker != null) { powerSaveBlocker.stop(blocker); blocker = null; }
+  };
+  // this PC as a viewer of another PC
+  const client = new RemoteClient({ dataDir: dataDir || path.join(os.homedir(), '.mirrotex') });
+  client.on('signal', (p) => send('client:signal', p));
+  client.on('end', (p) => send('client:end', p));
+
+  host.on('status', () => { applyAwake(); send('remote:status', host.status()); });
+  applyAwake();
   host.on('signal', (p) => send('remote:signal', p));
   host.on('end', (p) => { injector.handle({ t: 'releaseAll' }); send('remote:end', p); });
   host.on('paired', (d) => { try { new Notification({ title: 'Mirrotex Remote', body: 'Phone paired' }).show(); } catch (_) {} });
@@ -41,6 +55,7 @@ module.exports = function setupRemote({ dataDir, send }) {
     remove: ({ id }) => { host.removeDevice(id); return true; },
     control: ({ id, on }) => { host.setControl(id, on); return true; },
     enable: ({ on }) => { host.setEnabled(on); return true; },
+    awake: ({ on }) => { host.setKeepAwake(on); return true; },
     turn: ({ v }) => { host.setTurn(v); return true; },
     relay: ({ url }) => { host.setRelay(url); return true; },
     signal: ({ sid, msg }) => host.send(sid, msg),
@@ -58,7 +73,26 @@ module.exports = function setupRemote({ dataDir, send }) {
       try { const nt = new Notification({ title: 'File from phone', body: path.basename(p) }); nt.on('click', () => shell.showItemInFolder(p)); nt.show(); } catch (_) {}
       return p;
     },
+    cList: () => client.list(),
+    cAdd: ({ code }) => client.add(code),
+    cRemove: ({ id }) => client.remove(id),
+    cConnect: ({ id }) => client.connect(id),
+    cEnd: ({ sid }) => { client.end(sid); return true; },
+    cSignal: ({ sid, msg }) => client.send(sid, msg),
+    cProbe: ({ id }) => client.probe(id),
+    cWake: ({ id }) => client.wake(id),
+    cMacs: ({ id, macs }) => { client.setMacs(id, macs); return true; },
+    cSave: ({ name, bytes }) => api.saveFileTo(name, bytes),
+    saveFileTo: (name, bytes) => {
+      const dir = path.join(app.getPath('downloads'), 'Mirrotex'); fs.mkdirSync(dir, { recursive: true });
+      const base = path.basename(String(name || 'file')).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'file';
+      const ext = path.extname(base), stem = path.basename(base, ext); let p = path.join(dir, base), n = 1;
+      while (fs.existsSync(p)) p = path.join(dir, `${stem} (${n++})${ext}`);
+      fs.writeFileSync(p, Buffer.from(bytes));
+      try { const nt = new Notification({ title: 'File received', body: path.basename(p) }); nt.on('click', () => shell.showItemInFolder(p)); nt.show(); } catch (_) {}
+      return p;
+    },
     injectorInfo: () => ({ ok: injector.available, error: injector.error }),
   };
-  return { host, api, start: () => host.start(), stop: () => host.stop(), hasDevices: () => host.cfg.enabled && host.cfg.devices.some((d) => !d.pending) };
+  return { host, api, start: () => host.start(), stop: () => { client.stop(); host.stop(); }, hasDevices: () => host.cfg.enabled && host.cfg.devices.some((d) => !d.pending) };
 };

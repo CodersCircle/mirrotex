@@ -291,6 +291,10 @@ class Session extends ChangeNotifier {
         break;
       case 'info':
         if (m['host'] != null) hostName = m['host'];
+        if (m['macs'] is List && (m['macs'] as List).isNotEmpty) {
+          pc.macs = List<String>.from(m['macs']);
+          Store.update(pc);
+        }
         if (m['screens'] != null) screens = List<Map<String, dynamic>>.from(m['screens']);
         if (m['cur'] != null) curScreen = m['cur'];
         if (m['control'] != null) control = m['control'];
