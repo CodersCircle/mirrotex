@@ -36,6 +36,11 @@ function with_state($file, $fn) {
   return $res;
 }
 
+if ($act === 'status') { // is the PC online? (does not touch presence or queues)
+  $st = is_file($file) ? json_decode(file_get_contents($file), true) : null;
+  echo json_encode(['host' => is_array($st) && (time() - ($st['seen']['host'] ?? 0)) < PEER_WINDOW]); exit;
+}
+
 if ($act === 'send') {
   $body = file_get_contents('php://input', false, null, 0, MAX_MSG + 1);
   if ($body === '' || strlen($body) > MAX_MSG) { http_response_code(400); echo json_encode(['ok' => false]); exit; }

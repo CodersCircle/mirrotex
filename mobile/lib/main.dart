@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'models.dart';
+import 'probe.dart';
 import 'remote_screen.dart';
 import 'scan_screen.dart';
 
@@ -41,12 +42,15 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   List<Pc> pcs = [];
   String _ver = '';
+  final Map<String, Presence> _pres = {};
+  Timer? _poll;
   StreamSubscription? _links;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _poll = Timer.periodic(const Duration(seconds: 12), (_) => _refresh());
     PackageInfo.fromPlatform().then((i) {
       if (mounted) setState(() => _ver = 'v${i.version} (${i.buildNumber})');
     });
@@ -57,6 +61,7 @@ class _HomeState extends State<Home> {
 
   @override
   void dispose() {
+    _poll?.cancel();
     _links?.cancel();
     super.dispose();
   }
@@ -64,6 +69,15 @@ class _HomeState extends State<Home> {
   Future<void> _load() async {
     final l = await Store.load();
     if (mounted) setState(() => pcs = l);
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    for (final pc in List<Pc>.from(pcs)) {
+      probe(pc).then((p) {
+        if (mounted) setState(() => _pres[pc.id] = p);
+      });
+    }
   }
 
   Future<void> _pair(String code) async {
@@ -105,6 +119,21 @@ class _HomeState extends State<Home> {
     if (code != null && code.trim().isNotEmpty) _pair(code);
   }
 
+  Widget _statusLine(Pc pc) {
+    final p = _pres[pc.id] ?? Presence.unknown;
+    final (color, text) = switch (p) {
+      Presence.lan => (Colors.greenAccent, 'Online · same Wi-Fi'),
+      Presence.internet => (Colors.greenAccent, 'Online · over the internet'),
+      Presence.offline => (Colors.orangeAccent, 'Offline · open Mirrotex on your PC'),
+      Presence.unknown => (Colors.white38, 'Checking…'),
+    };
+    return Row(children: [
+      Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+      const SizedBox(width: 6),
+      Flexible(child: Text(text, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis)),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
@@ -132,7 +161,7 @@ class _HomeState extends State<Home> {
                   ]),
                 ),
               )
-            : ListView(padding: const EdgeInsets.all(14), children: [
+            : RefreshIndicator(onRefresh: _refresh, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(14), children: [
                 for (final pc in pcs)
                   Card(
                     margin: const EdgeInsets.only(bottom: 10),
@@ -141,7 +170,7 @@ class _HomeState extends State<Home> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       leading: const CircleAvatar(backgroundColor: Color(0x337B45F6), child: Icon(Icons.computer_rounded, color: kPrimary)),
                       title: Text(pc.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text(pc.last == null ? 'Tap to connect' : 'Last used ${_ago(pc.last!)}'),
+                      subtitle: _statusLine(pc),
                       trailing: PopupMenuButton<String>(
                         onSelected: (v) async {
                           if (v == 'rm') {
@@ -155,15 +184,7 @@ class _HomeState extends State<Home> {
                       onTap: () => _open(pc),
                     ),
                   ),
-              ]),
+              ])),
         floatingActionButton: pcs.isEmpty ? null : FloatingActionButton.extended(onPressed: _scan, icon: const Icon(Icons.qr_code_scanner_rounded), label: const Text('Add PC')),
       );
-}
-
-String _ago(DateTime t) {
-  final d = DateTime.now().difference(t);
-  if (d.inMinutes < 1) return 'just now';
-  if (d.inHours < 1) return '${d.inMinutes} min ago';
-  if (d.inDays < 1) return '${d.inHours} h ago';
-  return '${d.inDays} d ago';
 }
