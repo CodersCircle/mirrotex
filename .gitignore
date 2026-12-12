@@ -11,3 +11,6 @@ vscode/LICENSE
 
 mobile/build/
 mobile/.dart_tool/
+
+# big binaries live only on the Hostinger server, not in git
+docs/app/*.apk

@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 import 'models.dart';
+import 'signal.dart';
 
 enum Link { idle, connecting, live, reconnecting, failed }
 
@@ -23,7 +23,7 @@ class Session extends ChangeNotifier {
   int curScreen = 0;
   String hostName = '';
 
-  WebSocketChannel? _ws;
+  Sig? _ws;
   StreamSubscription? _wsSub;
   RTCPeerConnection? _peer;
   RTCDataChannel? _ctl, _mv;
@@ -105,12 +105,10 @@ class Session extends ChangeNotifier {
 
     // 1) signalling channel
     if (route == 'lan') {
-      final ch = await _firstOpen(pc.lan.map((u) => Uri.parse(u)).toList());
-      _ws = ch;
+      _ws = await _firstOpen(pc.lan.map((u) => Uri.parse(u)).toList());
       via = 'Wi-Fi';
     } else {
-      final u = Uri.parse('${pc.relay}/ws?room=${pc.room}&role=phone');
-      final ch = WebSocketChannel.connect(u);
+      final Sig ch = pc.relay.startsWith('http') ? PollSig(pc.relay, pc.room) : WsSig(Uri.parse('${pc.relay}/ws?room=${pc.room}&role=phone'));
       await ch.ready.timeout(const Duration(seconds: 8));
       _ws = ch;
       via = 'Internet';
@@ -126,7 +124,7 @@ class Session extends ChangeNotifier {
     final did = await Store.phoneId();
     void hello() {
       final ts = DateTime.now().millisecondsSinceEpoch;
-      _ws?.sink.add(jsonEncode({
+      _ws?.add(jsonEncode({
         't': 'hello', 'sid': _sid, 'did': did, 'name': Platform.isIOS ? 'iPhone' : 'Android phone', 'plat': Platform.operatingSystem,
         'ts': ts, 'room': pc.room, 'mac': pc.hmac('hello\n$_sid\n$did\n$ts'),
       }));
@@ -149,17 +147,17 @@ class Session extends ChangeNotifier {
 
   VoidCallback? _sayHello;
 
-  Future<WebSocketChannel> _firstOpen(List<Uri> urls) {
-    final c = Completer<WebSocketChannel>();
+  Future<Sig> _firstOpen(List<Uri> urls) {
+    final c = Completer<Sig>();
     var failed = 0;
     for (final u in urls) {
       try {
-        final ch = WebSocketChannel.connect(u);
+        final ch = WsSig(u);
         ch.ready.timeout(const Duration(seconds: 2)).then((_) {
           if (!c.isCompleted) {
             c.complete(ch);
           } else {
-            ch.sink.close();
+            ch.close();
           }
         }, onError: (_) {
           if (++failed == urls.length && !c.isCompleted) c.completeError('PC not reachable on Wi-Fi');
@@ -217,7 +215,7 @@ class Session extends ChangeNotifier {
   }
 
   void _sendSigned(String t, String data) {
-    _ws?.sink.add(jsonEncode({'t': t, 'sid': _sid, 'data': data, 'mac': pc.hmac('$t\n$_sid\n$data')}));
+    _ws?.add(jsonEncode({'t': t, 'sid': _sid, 'data': data, 'mac': pc.hmac('$t\n$_sid\n$data')}));
   }
 
   Future<void> _makePeer() async {
@@ -315,11 +313,11 @@ class Session extends ChangeNotifier {
     _ctl = _mv = null;
     _peer = null;
     try {
-      _ws?.sink.add(jsonEncode({'t': 'bye', 'sid': _sid}));
+      _ws?.add(jsonEncode({'t': 'bye', 'sid': _sid}));
     } catch (_) {}
     await _wsSub?.cancel();
     try {
-      await _ws?.sink.close();
+      await _ws?.close();
     } catch (_) {}
     _ws = null;
     rttMs = -1;

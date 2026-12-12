@@ -16,10 +16,12 @@ const fs = require('fs');
 const path = require('path');
 const { EventEmitter } = require('events');
 const WebSocket = require('ws');
+const { PollSocket } = require('./poll');
 
 const LAN_PORT = 47800;
 const PAIR_TTL = 10 * 60 * 1000;
-const DEFAULT_RELAY = 'wss://relay.mirrotex.coderscircle.in';
+const DEFAULT_RELAY = 'https://mirrotex.coderscircle.in/relay'; // HTTP long-poll relay (plain PHP hosting)
+const OLD_RELAY = 'wss://relay.mirrotex.coderscircle.in';
 
 const rand = (n = 12) => crypto.randomBytes(n).toString('base64url');
 const roomOf = (secret) => crypto.createHash('sha256').update('mirrotex-room:' + secret).digest('hex').slice(0, 32);
@@ -43,6 +45,7 @@ class RemoteHost extends EventEmitter {
     this.relayConns = new Map();         // room -> { ws, state, timer, tries }
     this.lan = { port: 0, server: null, error: '' };
     this.started = false;
+    if (this.cfg.relay === OLD_RELAY) this.cfg.relay = DEFAULT_RELAY;
     this._save();
   }
 
@@ -96,7 +99,7 @@ class RemoteHost extends EventEmitter {
     if (r && r.ws && (r.ws.readyState === WebSocket.OPEN || r.ws.readyState === WebSocket.CONNECTING)) return;
     if (!r) { r = { ws: null, state: 'connecting', timer: null, tries: 0 }; this.relayConns.set(d.room, r); }
     let ws;
-    try { ws = new WebSocket(`${url}/ws?room=${d.room}&role=host`, { handshakeTimeout: 8000, maxPayload: 256 * 1024 }); } catch (_) { return; }
+    try { ws = /^https?:/i.test(url) ? new PollSocket(url, d.room, 'host') : new WebSocket(`${url}/ws?room=${d.room}&role=host`, { handshakeTimeout: 8000, maxPayload: 256 * 1024 }); } catch (_) { return; }
     r.ws = ws; r.state = 'connecting';
     ws.on('open', () => { r.state = 'online'; r.tries = 0; this.emit('status'); });
     ws.on('message', (raw) => {
