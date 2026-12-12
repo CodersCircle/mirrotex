@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -16,18 +19,20 @@ class _RemoteScreenState extends State<RemoteScreen> {
   late final Session s = Session(widget.pc);
   final _kb = TextEditingController();
   final _kbFocus = FocusNode();
-  bool _showKeys = true, _kbOpen = false, _ctrl = false, _alt = false, _shift = false;
+  final _hwFocus = FocusNode(debugLabel: 'hardware-keys');
+  bool _showKeys = true, _kbOpen = false, _full = false, _ctrl = false, _alt = false, _shift = false;
   // gesture state
   final Map<int, Offset> _ptr = {};
   Offset? _start;
   DateTime? _t0;
-  bool _dragging = false, _moved = false, _twoFinger = false;
+  bool _dragging = false, _moved = false, _twoFinger = false, _padGesture = false;
   Offset _lastScroll = Offset.zero;
   Size _box = Size.zero;
-  Offset _cursor = const Offset(.5, .5);
-  bool _trackpad = true; // relative cursor (like a laptop trackpad) vs direct touch
+  Offset _cursor = const Offset(.5, .5); // position on the remote screen, 0..1
+  bool _trackpad = false; // false = direct touch (1:1), true = relative cursor
   Offset? _tapAt;
-  // zoom: _zoom >= 1, _vc = the part of the remote screen (0..1) shown in the middle of the view
+  DateTime _lastTap = DateTime.fromMillisecondsSinceEpoch(0);
+  // zoom (pinch only): _zoom >= 1, _vc = the part of the view (0..1, "content" space) shown in the middle
   double _zoom = 1;
   Offset _vc = const Offset(.5, .5);
   double _pinchD = 0;
@@ -38,6 +43,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
     super.initState();
     WakelockPlus.enable();
     SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    s.renderer.onResize = () => mounted ? setState(() {}) : null;
     s.addListener(() => mounted ? setState(() {}) : null);
     s.start();
   }
@@ -45,34 +51,61 @@ class _RemoteScreenState extends State<RemoteScreen> {
   @override
   void dispose() {
     WakelockPlus.disable();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     s.close();
     _kb.dispose();
     _kbFocus.dispose();
+    _hwFocus.dispose();
     super.dispose();
   }
 
-  Offset _norm(Offset p) => Offset(
-        (_vc.dx + (p.dx / _box.width - .5) / _zoom).clamp(0.0, 1.0),
-        (_vc.dy + (p.dy / _box.height - .5) / _zoom).clamp(0.0, 1.0),
-      );
+  // ---------------------------------------------------------------- geometry
+  /// The rectangle (in view pixels) the remote screen really occupies inside the box (the video is letter-boxed).
+  Rect get _vr {
+    var vw = s.renderer.videoWidth.toDouble(), vh = s.renderer.videoHeight.toDouble();
+    if (vw <= 0 || vh <= 0) {
+      for (final m in s.screens) {
+        if (m['i'] == s.curScreen) {
+          vw = ((m['w'] ?? 0) as num).toDouble();
+          vh = ((m['h'] ?? 0) as num).toDouble();
+        }
+      }
+    }
+    if (vw <= 0 || vh <= 0 || _box.isEmpty) return Offset.zero & _box;
+    final k = math.min(_box.width / vw, _box.height / vh);
+    final w = vw * k, h = vh * k;
+    return Rect.fromLTWH((_box.width - w) / 2, (_box.height - h) / 2, w, h);
+  }
 
-  /// Where the remote point [n] appears inside the view (0..1).
-  Offset _toView(Offset n) => Offset((n.dx - _vc.dx) * _zoom + .5, (n.dy - _vc.dy) * _zoom + .5);
+  /// View pixel -> position on the remote screen (0..1), taking zoom + letter-boxing into account.
+  Offset _norm(Offset p) {
+    final u = Offset(_vc.dx + (p.dx / _box.width - .5) / _zoom, _vc.dy + (p.dy / _box.height - .5) / _zoom);
+    final r = _vr;
+    return Offset(((u.dx * _box.width - r.left) / r.width).clamp(0.0, 1.0), ((u.dy * _box.height - r.top) / r.height).clamp(0.0, 1.0));
+  }
+
+  Offset _uOf(Offset p) => Offset(_vc.dx + (p.dx / _box.width - .5) / _zoom, _vc.dy + (p.dy / _box.height - .5) / _zoom);
+
+  /// Remote position -> where it appears in the view (0..1 of the box).
+  Offset _toView(Offset n) {
+    final r = _vr;
+    final u = Offset((r.left + n.dx * r.width) / _box.width, (r.top + n.dy * r.height) / _box.height);
+    return Offset((u.dx - _vc.dx) * _zoom + .5, (u.dy - _vc.dy) * _zoom + .5);
+  }
 
   void _clampView() {
     final h = .5 / _zoom;
     _vc = Offset(_vc.dx.clamp(h, 1 - h), _vc.dy.clamp(h, 1 - h));
   }
 
-  void _setZoom(double z, {Offset? around}) {
-    final a = around ?? _cursor;
+  void _setZoom(double z, {required Offset around}) {
     _zoom = z.clamp(1.0, 5.0);
     if (_zoom <= 1.001) {
       _zoom = 1;
       _vc = const Offset(.5, .5);
     } else {
-      _vc = a; // zoom towards the cursor / pinch point
+      _vc = around;
       _clampView();
     }
     setState(() {});
@@ -93,15 +126,26 @@ class _RemoteScreenState extends State<RemoteScreen> {
     }
   }
 
-  void _down(PointerDownEvent e) {
+  // ---------------------------------------------------------------- pointer handling
+  bool get _relative => _trackpad || _padGesture;
+
+  void _down(PointerDownEvent e, {bool pad = false}) {
+    if (e.kind == PointerDeviceKind.mouse) {
+      // a real mouse connected to the phone: behave like one (direct, 1:1)
+      _cursor = _norm(e.localPosition);
+      s.send({'t': 'down', 'b': e.buttons & kSecondaryButton != 0 ? 'right' : 'left', 'x': _cursor.dx, 'y': _cursor.dy});
+      _dragging = true;
+      return;
+    }
     _ptr[e.pointer] = e.localPosition;
     if (_ptr.length == 1) {
+      _padGesture = pad;
       _start = e.localPosition;
       _t0 = DateTime.now();
       _moved = false;
       _dragging = false;
       _twoFinger = false;
-      if (!_trackpad) {
+      if (!_relative) {
         _cursor = _norm(e.localPosition);
         s.send({'t': 'move', 'x': _cursor.dx, 'y': _cursor.dy});
         _follow();
@@ -118,17 +162,23 @@ class _RemoteScreenState extends State<RemoteScreen> {
   Offset _mid() => _ptr.values.reduce((a, b) => a + b) / _ptr.length.toDouble();
 
   void _move(PointerMoveEvent e) {
+    if (e.kind == PointerDeviceKind.mouse) {
+      _cursor = _norm(e.localPosition);
+      s.move(_cursor.dx, _cursor.dy);
+      setState(() {});
+      return;
+    }
     final prev = _ptr[e.pointer];
     if (prev == null) return;
     _ptr[e.pointer] = e.localPosition;
     if (_twoFinger && _ptr.length >= 2) {
       final pts = _ptr.values.toList();
       final dist = (pts[0] - pts[1]).distance;
-      if (_pinchD > 0 && ((dist / _pinchD) - 1).abs() > .04) {
+      if (!_padGesture && _pinchD > 0 && ((dist / _pinchD) - 1).abs() > .04) {
         // pinch = zoom in / out
         _pinching = true;
         _moved = true;
-        _setZoom(_zoom * dist / _pinchD, around: _norm(_mid()));
+        _setZoom(_zoom * dist / _pinchD, around: _uOf(_mid()));
         _pinchD = dist;
         _lastScroll = _mid();
         return;
@@ -153,10 +203,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
       HapticFeedback.mediumImpact();
       s.send({'t': 'down', 'b': 'left'});
     }
-    if (_trackpad) {
-      // acceleration for fast swipes
-      final k = 1 + (d.distance / 14).clamp(0.0, 2.5);
-      _cursor = Offset((_cursor.dx + d.dx * k / (_box.width * _zoom)).clamp(0.0, 1.0), (_cursor.dy + d.dy * k / (_box.height * _zoom)).clamp(0.0, 1.0));
+    final r = _vr;
+    if (_relative) {
+      // acceleration for fast swipes; the small pad is amplified so a short swipe crosses the screen
+      final k = (1 + (d.distance / 14).clamp(0.0, 2.5)) * (_padGesture ? 3.0 : 1.0);
+      _cursor = Offset((_cursor.dx + d.dx * k / (r.width * _zoom)).clamp(0.0, 1.0), (_cursor.dy + d.dy * k / (r.height * _zoom)).clamp(0.0, 1.0));
     } else {
       _cursor = _norm(e.localPosition);
     }
@@ -166,6 +217,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
   }
 
   void _up(PointerUpEvent e) {
+    if (e.kind == PointerDeviceKind.mouse) {
+      s.send({'t': 'up', 'b': e.buttons & kSecondaryButton != 0 ? 'right' : 'left'});
+      _dragging = false;
+      return;
+    }
     final wasTwo = _twoFinger;
     final fingers = _ptr.length;
     _ptr.remove(e.pointer);
@@ -187,7 +243,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         final now = DateTime.now();
         final dbl = _tapAt != null && now.difference(_lastTap).inMilliseconds < 320;
         _lastTap = now;
-        _tapAt = e.localPosition;
+        _tapAt = _start;
         s.send(dbl ? {'t': 'click', 'b': 'left', 'n': 2} : {'t': 'click', 'b': 'left'});
         if (dbl) _tapAt = null;
       }
@@ -195,108 +251,186 @@ class _RemoteScreenState extends State<RemoteScreen> {
     _twoFinger = false;
   }
 
-  DateTime _lastTap = DateTime.fromMillisecondsSinceEpoch(0);
+  void _cancel(PointerCancelEvent e) {
+    _ptr.remove(e.pointer);
+    if (_dragging) {
+      s.send({'t': 'up', 'b': 'left'});
+      _dragging = false;
+    }
+  }
 
+  void _hover(PointerHoverEvent e) {
+    if (e.kind != PointerDeviceKind.mouse || !s.control) return;
+    _cursor = _norm(e.localPosition);
+    s.move(_cursor.dx, _cursor.dy);
+    setState(() {});
+  }
+
+  void _signal(PointerSignalEvent e) {
+    if (e is PointerScrollEvent && s.control) s.send({'t': 'scroll', 'dy': (e.scrollDelta.dy / 40).round(), 'dx': (e.scrollDelta.dx / 40).round()});
+  }
+
+  // ---------------------------------------------------------------- keys
   void _key(String k, {List<String> mods = const []}) {
     final m = [...mods, if (_ctrl && !mods.contains('ctrl')) 'ctrl', if (_alt) 'alt', if (_shift) 'shift'];
     s.send({'t': 'key', 'k': k, 'mods': m});
     if (_ctrl || _alt || _shift) setState(() => _ctrl = _alt = _shift = false);
   }
 
-  // Small fixed-size keys so they line up in neat rows and columns.
-  Widget _chip(String label, VoidCallback f, {bool on = false, double? w}) => Padding(
-        padding: const EdgeInsets.all(2),
-        child: SizedBox(
-          width: w ?? 58,
-          height: 34,
-          child: Material(
-            color: on ? const Color(0xFF7B45F6) : const Color(0xFF22222C),
-            borderRadius: BorderRadius.circular(7),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(7),
-              onTap: f,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                ),
-              ),
+  static final _named = <LogicalKeyboardKey, String>{
+    LogicalKeyboardKey.enter: 'Enter',
+    LogicalKeyboardKey.numpadEnter: 'Enter',
+    LogicalKeyboardKey.backspace: 'Backspace',
+    LogicalKeyboardKey.tab: 'Tab',
+    LogicalKeyboardKey.escape: 'Escape',
+    LogicalKeyboardKey.delete: 'Delete',
+    LogicalKeyboardKey.insert: 'Insert',
+    LogicalKeyboardKey.home: 'Home',
+    LogicalKeyboardKey.end: 'End',
+    LogicalKeyboardKey.pageUp: 'PageUp',
+    LogicalKeyboardKey.pageDown: 'PageDown',
+    LogicalKeyboardKey.arrowUp: 'ArrowUp',
+    LogicalKeyboardKey.arrowDown: 'ArrowDown',
+    LogicalKeyboardKey.arrowLeft: 'ArrowLeft',
+    LogicalKeyboardKey.arrowRight: 'ArrowRight',
+    LogicalKeyboardKey.space: 'Space',
+    LogicalKeyboardKey.f1: 'F1', LogicalKeyboardKey.f2: 'F2', LogicalKeyboardKey.f3: 'F3', LogicalKeyboardKey.f4: 'F4',
+    LogicalKeyboardKey.f5: 'F5', LogicalKeyboardKey.f6: 'F6', LogicalKeyboardKey.f7: 'F7', LogicalKeyboardKey.f8: 'F8',
+    LogicalKeyboardKey.f9: 'F9', LogicalKeyboardKey.f10: 'F10', LogicalKeyboardKey.f11: 'F11', LogicalKeyboardKey.f12: 'F12',
+  };
+
+  /// A keyboard plugged into the phone (USB / Bluetooth) types straight into the PC. The on-screen keyboard is never opened for it.
+  KeyEventResult _hwKey(FocusNode n, KeyEvent e) {
+    if (e is KeyUpEvent || !s.control || s.link != Link.live) return KeyEventResult.ignored;
+    if (_kbFocus.hasFocus) return KeyEventResult.ignored; // the soft-keyboard text field handles its own typing
+    final hk = HardwareKeyboard.instance;
+    final named = _named[e.logicalKey];
+    final mods = [if (hk.isControlPressed) 'ctrl', if (hk.isAltPressed) 'alt', if (hk.isMetaPressed) 'meta', if (hk.isShiftPressed && (hk.isControlPressed || hk.isAltPressed || hk.isMetaPressed || named != null)) 'shift'];
+    if (named != null) {
+      s.send({'t': 'key', 'k': named, 'mods': mods});
+      return KeyEventResult.handled;
+    }
+    final label = e.logicalKey.keyLabel;
+    if (label.length == 1 && (hk.isControlPressed || hk.isAltPressed || hk.isMetaPressed)) {
+      s.send({'t': 'key', 'k': label.toLowerCase(), 'mods': mods});
+      return KeyEventResult.handled;
+    }
+    final ch = e.character;
+    if (ch != null && ch.isNotEmpty && ch.codeUnitAt(0) >= 32) {
+      s.send({'t': 'text', 's': ch});
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _toggleSoftKeyboard() {
+    setState(() => _kbOpen = !_kbOpen);
+    if (_kbOpen) {
+      _kbFocus.requestFocus();
+    } else {
+      _kbFocus.unfocus();
+      SystemChannels.textInput.invokeMethod('TextInput.hide');
+      _hwFocus.requestFocus();
+    }
+  }
+
+  Future<void> _pickFile() async {
+    final f = await FilePicker.pickFile();
+    if (f == null || f.path == null) return;
+    await s.sendFile(f.path!, f.name);
+  }
+
+  Future<void> _phoneClipToPc() async {
+    final d = await Clipboard.getData(Clipboard.kTextPlain);
+    final t = d?.text ?? '';
+    if (t.isEmpty) {
+      s.note('Phone clipboard is empty');
+      return;
+    }
+    s.send({'t': 'text', 's': t});
+    s.note('Pasted phone clipboard on PC');
+  }
+
+  void _pcClipToPhone() {
+    _key('c', mods: ['ctrl']);
+    Future.delayed(const Duration(milliseconds: 250), s.clipGet);
+  }
+
+  // ---------------------------------------------------------------- widgets
+  Widget _chip(String label, VoidCallback f, {bool on = false, IconData? icon}) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+        child: Material(
+          color: on ? const Color(0xFF7B45F6) : const Color(0xFF22222C),
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: f,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              alignment: Alignment.center,
+              child: icon != null
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16), const SizedBox(width: 5), Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))])
+                  : Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             ),
           ),
         ),
       );
 
-  Widget _group(String title, List<Widget> kids) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(6, 4, 0, 0), child: Text(title, style: const TextStyle(fontSize: 11, color: Colors.white38, letterSpacing: .6))),
-          Wrap(children: kids),
-        ]),
-      );
+  Widget get _sep => const Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 12), child: VerticalDivider(width: 1, color: Colors.white24));
 
-  /// Keys a phone keyboard does not have: modifiers, arrows, F-keys, navigation and handy combos.
-  Widget _keysPanel() {
+  /// Every key a phone keyboard lacks, in ONE row that scrolls sideways.
+  Widget _keyStrip() {
     Widget k(String l, String key, {List<String> mods = const []}) => _chip(l, () => _key(key, mods: mods));
     return Container(
+      height: 46,
       color: const Color(0xFF0B0B10),
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-          child: Row(children: [
-            _chip(_kbOpen ? 'Hide kbd' : 'Keyboard', () {
-              setState(() => _kbOpen = !_kbOpen);
-              _kbOpen ? _kbFocus.requestFocus() : _kbFocus.unfocus();
-            }, on: _kbOpen, w: 84),
-            if (_kbOpen)
-              Expanded(
-                child: TextField(
-                  controller: _kb,
-                  focusNode: _kbFocus,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textInputAction: TextInputAction.send,
-                  decoration: const InputDecoration(hintText: 'Type → sent to PC', border: InputBorder.none, isDense: true),
-                  onChanged: (v) {
-                    if (v.isEmpty) return;
-                    s.send({'t': 'text', 's': v});
-                    _kb.clear();
-                  },
-                  onSubmitted: (_) {
-                    _key('Enter');
-                    _kbFocus.requestFocus();
-                  },
-                ),
-              ),
-          ]),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _group('MODIFIERS (tap, then a key)', [
-                _chip('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
-                _chip('Alt', () => setState(() => _alt = !_alt), on: _alt),
-                _chip('Shift', () => setState(() => _shift = !_shift), on: _shift),
-                k('Win', 'Meta'),
-              ]),
-              _group('KEYS', [k('Esc', 'Escape'), k('Tab', 'Tab'), k('Enter', 'Enter'), k('Back', 'Backspace'), k('Del', 'Delete'), k('Space', 'Space')]),
-              _group('ARROWS & NAVIGATION', [k('↑', 'ArrowUp'), k('↓', 'ArrowDown'), k('←', 'ArrowLeft'), k('→', 'ArrowRight'), k('Home', 'Home'), k('End', 'End'), k('PgUp', 'PageUp'), k('PgDn', 'PageDown'), k('Ins', 'Insert')]),
-              _group('EDIT', [
-                k('Copy', 'c', mods: ['ctrl']), k('Paste', 'v', mods: ['ctrl']), k('Cut', 'x', mods: ['ctrl']), k('Undo', 'z', mods: ['ctrl']), k('Redo', 'y', mods: ['ctrl']),
-                k('Select all', 'a', mods: ['ctrl']), k('Save', 's', mods: ['ctrl']), k('Find', 'f', mods: ['ctrl']),
-              ]),
-              _group('IDE & AGENT', [
-                k('Palette', 'p', mods: ['ctrl', 'shift']), k('Quick open', 'p', mods: ['ctrl']), k('Terminal', '`', mods: ['ctrl']), k('Sidebar', 'b', mods: ['ctrl']),
-                k('Chat', 'i', mods: ['ctrl']), k('Comment', '/', mods: ['ctrl']), k('Close tab', 'w', mods: ['ctrl']), k('New tab', 't', mods: ['ctrl']),
-              ]),
-              _group('WINDOWS', [k('Alt+Tab', 'Tab', mods: ['alt']), k('Win+D', 'd', mods: ['meta']), k('Win+L', 'l', mods: ['meta']), k('Alt+F4', 'F4', mods: ['alt']), k('Ctrl+Alt+T', 't', mods: ['ctrl', 'alt'])]),
-              _group('FUNCTION', [for (var i = 1; i <= 12; i++) k('F$i', 'F$i')]),
-            ]),
-          ),
-        ),
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 4), children: [
+        _chip(_kbOpen ? 'Hide' : 'Keyboard', _toggleSoftKeyboard, on: _kbOpen, icon: Icons.keyboard_rounded),
+        _sep,
+        _chip('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
+        _chip('Alt', () => setState(() => _alt = !_alt), on: _alt),
+        _chip('Shift', () => setState(() => _shift = !_shift), on: _shift),
+        k('Win', 'Meta'),
+        _sep,
+        k('Esc', 'Escape'), k('Tab', 'Tab'), k('Enter', 'Enter'), k('Back', 'Backspace'), k('Del', 'Delete'), k('Space', 'Space'),
+        _sep,
+        k('↑', 'ArrowUp'), k('↓', 'ArrowDown'), k('←', 'ArrowLeft'), k('→', 'ArrowRight'),
+        k('Home', 'Home'), k('End', 'End'), k('PgUp', 'PageUp'), k('PgDn', 'PageDown'), k('Ins', 'Insert'),
+        _sep,
+        _chip('Phone clip → PC', _phoneClipToPc, icon: Icons.content_paste_go_rounded),
+        _chip('PC → phone clip', _pcClipToPhone, icon: Icons.copy_rounded),
+        _chip('Send file', _pickFile, icon: Icons.upload_file_rounded),
+        _sep,
+        k('Copy', 'c', mods: ['ctrl']), k('Paste', 'v', mods: ['ctrl']), k('Cut', 'x', mods: ['ctrl']), k('Undo', 'z', mods: ['ctrl']), k('Redo', 'y', mods: ['ctrl']),
+        k('Select all', 'a', mods: ['ctrl']), k('Save', 's', mods: ['ctrl']), k('Find', 'f', mods: ['ctrl']),
+        _sep,
+        k('Palette', 'p', mods: ['ctrl', 'shift']), k('Quick open', 'p', mods: ['ctrl']), k('Terminal', '`', mods: ['ctrl']), k('Sidebar', 'b', mods: ['ctrl']),
+        k('Chat', 'i', mods: ['ctrl']), k('Comment', '/', mods: ['ctrl']), k('Close tab', 'w', mods: ['ctrl']), k('New tab', 't', mods: ['ctrl']),
+        _sep,
+        k('Alt+Tab', 'Tab', mods: ['alt']), k('Win+D', 'd', mods: ['meta']), k('Win+L', 'l', mods: ['meta']), k('Alt+F4', 'F4', mods: ['alt']), k('Ctrl+Alt+T', 't', mods: ['ctrl', 'alt']),
+        _sep,
+        for (var i = 1; i <= 12; i++) k('F$i', 'F$i'),
       ]),
     );
   }
+
+  /// Small relative trackpad shown between the key row and the on-screen keyboard.
+  Widget _pad() => SizedBox(
+        height: 96,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+          decoration: BoxDecoration(color: const Color(0xFF15151C), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white12)),
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => _down(e, pad: true),
+            onPointerMove: _move,
+            onPointerUp: _up,
+            onPointerCancel: _cancel,
+            child: const Center(child: Text('TRACKPAD', style: TextStyle(fontSize: 11, color: Colors.white24, letterSpacing: 1.4))),
+          ),
+        ),
+      );
 
   Widget _screenView(bool live) => LayoutBuilder(builder: (ctx, c) {
         _box = Size(c.maxWidth, c.maxHeight);
@@ -306,8 +440,8 @@ class _RemoteScreenState extends State<RemoteScreen> {
               child: Transform(
                 alignment: Alignment.topLeft,
                 transform: Matrix4.identity()
-                  ..translate((.5 - _vc.dx * _zoom) * _box.width, (.5 - _vc.dy * _zoom) * _box.height)
-                  ..scale(_zoom, _zoom),
+                  ..translateByDouble((.5 - _vc.dx * _zoom) * _box.width, (.5 - _vc.dy * _zoom) * _box.height, 0, 1)
+                  ..scaleByDouble(_zoom, _zoom, 1, 1),
                 child: RTCVideoView(s.renderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain, placeholderBuilder: (_) => const SizedBox()),
               ),
             ),
@@ -324,18 +458,20 @@ class _RemoteScreenState extends State<RemoteScreen> {
               left: 12,
               right: 12,
               bottom: 12,
-              child: Material(
-                color: const Color(0xEE22222C),
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: s.xferName != null
-                      ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Receiving ${s.xferName} from your PC — ${(s.xferPct * 100).round()}%', style: const TextStyle(fontSize: 13)),
-                          const SizedBox(height: 8),
-                          LinearProgressIndicator(value: s.xferPct),
-                        ])
-                      : Text(s.xferMsg, style: const TextStyle(fontSize: 13, color: Colors.orangeAccent)),
+              child: IgnorePointer(
+                child: Material(
+                  color: const Color(0xEE22222C),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: s.xferName != null
+                        ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('${s.xferName!.startsWith('Sending') ? s.xferName : 'Receiving ${s.xferName} from your PC'} — ${(s.xferPct * 100).round()}%', style: const TextStyle(fontSize: 13)),
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(value: s.xferPct),
+                          ])
+                        : Text(s.xferMsg, style: const TextStyle(fontSize: 13)),
+                  ),
                 ),
               ),
             ),
@@ -344,41 +480,36 @@ class _RemoteScreenState extends State<RemoteScreen> {
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.opaque,
-              onPointerDown: s.control ? _down : null,
+              onPointerDown: s.control ? (e) => _down(e) : null,
               onPointerMove: s.control ? _move : null,
               onPointerUp: s.control ? _up : null,
-              onPointerCancel: (e) {
-                _ptr.remove(e.pointer);
-                if (_dragging) {
-                  s.send({'t': 'up', 'b': 'left'});
-                  _dragging = false;
-                }
-              },
+              onPointerHover: _hover,
+              onPointerSignal: _signal,
+              onPointerCancel: _cancel,
               child: _trackpad && live ? CustomPaint(painter: _CursorPainter(_toView(_cursor))) : const SizedBox.expand(),
             ),
           ),
-          if (live)
+          if (_full)
             Positioned(
-              right: 8,
-              bottom: 8,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _zbtn(Icons.add_rounded, () => _setZoom(_zoom * 1.5)),
-                const SizedBox(height: 6),
-                _zbtn(Icons.remove_rounded, () => _setZoom(_zoom / 1.5)),
-                if (_zoom > 1) ...[
-                  const SizedBox(height: 6),
-                  _zbtn(Icons.fit_screen_rounded, () => _setZoom(1)),
-                ],
-              ]),
+              top: 6,
+              right: 6,
+              child: Material(
+                color: const Color(0x8822222C),
+                shape: const CircleBorder(),
+                child: InkWell(customBorder: const CircleBorder(), onTap: _toggleFull, child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.fullscreen_exit_rounded, size: 20))),
+              ),
             ),
         ]);
       });
 
-  Widget _zbtn(IconData i, VoidCallback f) => Material(
-        color: const Color(0xCC22222C),
-        shape: const CircleBorder(),
-        child: InkWell(customBorder: const CircleBorder(), onTap: f, child: Padding(padding: const EdgeInsets.all(8), child: Icon(i, size: 20))),
-      );
+  void _toggleFull() {
+    setState(() => _full = !_full);
+    SystemChrome.setEnabledSystemUIMode(_full ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    if (_full) {
+      _kbFocus.unfocus();
+      _kbOpen = false;
+    }
+  }
 
   Widget _header(bool live) => Container(
         color: const Color(0xFF0B0B10),
@@ -397,44 +528,61 @@ class _RemoteScreenState extends State<RemoteScreen> {
               onSelected: s.selectScreen,
               itemBuilder: (_) => [for (final m in s.screens) PopupMenuItem(value: m['i'] as int, child: Text('Screen ${(m['i'] as int) + 1}${m['primary'] == true ? ' (main)' : ''}  ${m['w']}×${m['h']}'))],
             ),
-          IconButton(tooltip: _trackpad ? 'Trackpad mode' : 'Touch mode', icon: Icon(_trackpad ? Icons.mouse_rounded : Icons.touch_app_rounded), onPressed: () => setState(() => _trackpad = !_trackpad)),
+          IconButton(tooltip: _trackpad ? 'Trackpad mode (relative)' : 'Touch mode (1:1)', icon: Icon(_trackpad ? Icons.mouse_rounded : Icons.touch_app_rounded), onPressed: () => setState(() => _trackpad = !_trackpad)),
           PopupMenuButton<int>(
             icon: const Icon(Icons.speed_rounded),
             onSelected: s.quality,
             itemBuilder: (_) => const [PopupMenuItem(value: 2500, child: Text('Data saver')), PopupMenuItem(value: 6000, child: Text('Balanced')), PopupMenuItem(value: 12000, child: Text('Sharp (Wi-Fi)'))],
           ),
-          IconButton(icon: Icon(_showKeys ? Icons.keyboard_hide_rounded : Icons.keyboard_rounded), onPressed: () => setState(() => _showKeys = !_showKeys)),
+          IconButton(tooltip: 'Full screen', icon: const Icon(Icons.fullscreen_rounded), onPressed: _toggleFull),
+          IconButton(tooltip: 'Keys', icon: Icon(_showKeys ? Icons.keyboard_hide_rounded : Icons.keyboard_rounded), onPressed: () => setState(() => _showKeys = !_showKeys)),
         ]),
       );
 
   @override
   Widget build(BuildContext context) {
     final live = s.link == Link.live;
-    final showKeys = _showKeys && live && s.control;
+    final keys = _showKeys && live && s.control && !_full;
     return Scaffold(
       backgroundColor: Colors.black,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        child: OrientationBuilder(builder: (ctx, o) {
-          if (o == Orientation.landscape) {
-            // display on the left, keyboard on the right
-            return Column(children: [
-              _header(live),
-              Expanded(
-                child: Row(children: [
-                  Expanded(child: _screenView(live)),
-                  if (showKeys) SizedBox(width: (MediaQuery.of(ctx).size.width * .38).clamp(260.0, 420.0), child: _keysPanel()),
-                ]),
+        child: Focus(
+          focusNode: _hwFocus,
+          autofocus: true,
+          onKeyEvent: _hwKey,
+          child: Column(children: [
+            if (!_full) _header(live),
+            Expanded(child: _screenView(live)),
+            if (keys) _keyStrip(),
+            // typing field lives right under the key row; the system keyboard opens below it, with the trackpad in between
+            if (keys && _kbOpen) _pad(),
+            if (keys && _kbOpen)
+              SizedBox(
+                height: 40,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: TextField(
+                    controller: _kb,
+                    focusNode: _kbFocus,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.send,
+                    decoration: const InputDecoration(hintText: 'Type → sent to PC', border: InputBorder.none, isDense: true),
+                    onChanged: (v) {
+                      if (v.isEmpty) return;
+                      s.send({'t': 'text', 's': v});
+                      _kb.clear();
+                    },
+                    onSubmitted: (_) {
+                      _key('Enter');
+                      _kbFocus.requestFocus();
+                    },
+                  ),
+                ),
               ),
-            ]);
-          }
-          // portrait: display on top, keyboard below
-          return Column(children: [
-            _header(live),
-            Expanded(flex: 5, child: _screenView(live)),
-            if (showKeys) Expanded(flex: 4, child: _keysPanel()),
-          ]);
-        }),
+          ]),
+        ),
       ),
     );
   }
@@ -467,11 +615,14 @@ class _CursorPainter extends CustomPainter {
       ..lineTo(o.dx + 5, o.dy + 14)
       ..lineTo(o.dx + 9, o.dy + 21)
       ..lineTo(o.dx + 12, o.dy + 19)
-      ..lineTo(o.dx + 8, o.dy + 12.5)
+      ..lineTo(o.dx + 8, o.dy + 12)
       ..lineTo(o.dx + 14, o.dy + 12)
       ..close();
     c.drawPath(path, Paint()..color = Colors.white);
-    c.drawPath(path, Paint()..color = Colors.black..style = PaintingStyle.stroke..strokeWidth = 1.2);
+    c.drawPath(path, Paint()
+      ..color = Colors.black
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2);
   }
 
   @override

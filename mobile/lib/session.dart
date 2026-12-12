@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -35,7 +36,7 @@ class Session extends ChangeNotifier {
   Sig? _ws;
   StreamSubscription? _wsSub;
   RTCPeerConnection? _peer;
-  RTCDataChannel? _ctl, _mv;
+  RTCDataChannel? _ctl, _mv, _file;
   String _sid = '';
   Completer<void>? _connected;
   Timer? _ping, _watch;
@@ -243,6 +244,7 @@ class Session extends ChangeNotifier {
     p.onDataChannel = (ch) {
       if (ch.label == 'ctl') _ctl = ch;
       if (ch.label == 'mv') _mv = ch;
+      if (ch.label == 'file') _file = ch;
       ch.onMessage = ch.label == 'file' ? _onFile : (m) => _onData(m.text);
     };
     p.onConnectionState = (s) {
@@ -278,6 +280,15 @@ class Session extends ChangeNotifier {
         rttMs = DateTime.now().millisecondsSinceEpoch - (m['ts'] as int);
         notifyListeners();
         break;
+      case 'clip':
+        Clipboard.setData(ClipboardData(text: (m['s'] as String?) ?? ''));
+        note('Copied from PC to phone clipboard');
+        break;
+      case 'filedone':
+        note(m['ok'] == true ? 'Sent to PC (Downloads/Mirrotex)' : 'PC: ${m['err'] ?? 'failed'}');
+        xferName = null;
+        notifyListeners();
+        break;
       case 'info':
         if (m['host'] != null) hostName = m['host'];
         if (m['screens'] != null) screens = List<Map<String, dynamic>>.from(m['screens']);
@@ -304,12 +315,19 @@ class Session extends ChangeNotifier {
       if (j['t'] == 'file') {
         final name = (j['name'] as String? ?? 'app.apk').split(RegExp(r'[\\/]')).last;
         final size = (j['size'] as num?)?.toInt() ?? 0;
-        if (!name.toLowerCase().endsWith('.apk') || size <= 0 || size > 600 * 1024 * 1024) {
-          send({'t': 'filedone', 'id': j['id'], 'ok': false, 'err': 'Only .apk files up to 600 MB are accepted'});
+        if (size <= 0 || size > 1024 * 1024 * 1024) {
+          send({'t': 'filedone', 'id': j['id'], 'ok': false, 'err': 'File too large (max 1 GB)'});
           return;
         }
         await _closeFile(delete: true);
-        final dir = await getTemporaryDirectory();
+        final isApk = name.toLowerCase().endsWith('.apk');
+        Directory dir = await getTemporaryDirectory();
+        if (!isApk) {
+          try {
+            final d = await getExternalStorageDirectories(type: StorageDirectory.downloads);
+            if (d != null && d.isNotEmpty) dir = d.first;
+          } catch (_) {}
+        }
         _fpath = '${dir.path}/mirrotex-$name';
         _fout = await File(_fpath).open(mode: FileMode.write);
         _fid = j['id'] as String;
@@ -327,7 +345,9 @@ class Session extends ChangeNotifier {
         xferName = null;
         notifyListeners();
         if (ok) {
-          final r = await OpenFilex.open(path, type: 'application/vnd.android.package-archive');
+          final isApk = (name ?? '').toLowerCase().endsWith('.apk');
+          if (!isApk) note('Saved $name to phone Downloads');
+          final r = await OpenFilex.open(path, type: isApk ? 'application/vnd.android.package-archive' : null);
           if (r.type != ResultType.done) {
             xferMsg = 'Could not open installer for $name: ${r.message}';
             notifyListeners();
@@ -342,6 +362,63 @@ class Session extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Timer? _noteT;
+
+  /// A short message shown over the screen for a few seconds.
+  void note(String m) {
+    xferMsg = m;
+    _noteT?.cancel();
+    _noteT = Timer(const Duration(seconds: 4), () {
+      xferMsg = '';
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  /// Phone -> PC file transfer over the direct data channel (saved to Downloads/Mirrotex on the PC).
+  Future<void> sendFile(String path, String name) async {
+    final ch = _file;
+    if (ch == null || ch.state != RTCDataChannelState.RTCDataChannelOpen) {
+      note('Not connected');
+      return;
+    }
+    final f = File(path);
+    final size = await f.length();
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    xferName = 'Sending $name';
+    xferPct = 0;
+    notifyListeners();
+    ch.bufferedAmountLowThreshold = 1 << 20;
+    ch.send(RTCDataChannelMessage(jsonEncode({'t': 'file', 'id': id, 'name': name, 'size': size})));
+    var sent = 0;
+    final low = StreamController<void>.broadcast();
+    ch.onBufferedAmountLow = (_) => low.add(null);
+    try {
+      await for (final chunk in f.openRead()) {
+        for (var i = 0; i < chunk.length; i += 16384) {
+          final end = (i + 16384 < chunk.length) ? i + 16384 : chunk.length;
+          while ((ch.bufferedAmount ?? 0) > (4 << 20)) {
+            await low.stream.first.timeout(const Duration(seconds: 5), onTimeout: () {});
+            if (ch.state != RTCDataChannelState.RTCDataChannelOpen) throw 'Disconnected';
+          }
+          ch.send(RTCDataChannelMessage.fromBinary(Uint8List.fromList(chunk.sublist(i, end))));
+          sent += end - i;
+        }
+        xferPct = size == 0 ? 1 : sent / size;
+        notifyListeners();
+      }
+      ch.send(RTCDataChannelMessage(jsonEncode({'t': 'fileend', 'id': id})));
+    } catch (e) {
+      xferName = null;
+      note('Send failed: $e');
+    } finally {
+      ch.onBufferedAmountLow = null;
+      await low.close();
+    }
+  }
+
+  void clipGet() => send({'t': 'clipget'});
 
   Future<void> _closeFile({bool delete = false}) async {
     final o = _fout;

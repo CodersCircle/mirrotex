@@ -1,6 +1,7 @@
 'use strict';
 // Electron side of Mirrotex Remote: owns the RemoteHost (signalling), the input injector and screen-source lookup.
-const { screen, desktopCapturer, clipboard, Notification } = require('electron');
+const { app, screen, desktopCapturer, clipboard, Notification, shell } = require('electron');
+const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const QRCode = require('qrcode');
@@ -45,6 +46,18 @@ module.exports = function setupRemote({ dataDir, send }) {
     signal: ({ sid, msg }) => host.send(sid, msg),
     sources,
     input: ({ sid, ev }) => { if (!host.canControl(sid)) return false; if (!injector.available) return false; injector.handle(ev); return true; },
+    clip: ({ sid }) => (host.canControl(sid) ? clipboard.readText().slice(0, 200000) : ''),
+    // a file pushed from the phone: saved to Downloads/Mirrotex
+    saveFile: ({ sid, name, bytes }) => {
+      if (!host.canControl(sid)) throw new Error('This phone is view-only');
+      const dir = path.join(app.getPath('downloads'), 'Mirrotex'); fs.mkdirSync(dir, { recursive: true });
+      const base = path.basename(String(name || 'file')).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'file';
+      const ext = path.extname(base), stem = path.basename(base, ext); let p = path.join(dir, base), n = 1;
+      while (fs.existsSync(p)) p = path.join(dir, `${stem} (${n++})${ext}`);
+      fs.writeFileSync(p, Buffer.from(bytes));
+      try { const nt = new Notification({ title: 'File from phone', body: path.basename(p) }); nt.on('click', () => shell.showItemInFolder(p)); nt.show(); } catch (_) {}
+      return p;
+    },
     injectorInfo: () => ({ ok: injector.available, error: injector.error }),
   };
   return { host, api, start: () => host.start(), stop: () => host.stop(), hasDevices: () => host.cfg.enabled && host.cfg.devices.some((d) => !d.pending) };

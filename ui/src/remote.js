@@ -31,7 +31,20 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     sess.set(sid, s);
     for (const t of st.getTracks()) pc.addTrack(t, st);
     s.ch = pc.createDataChannel('ctl', { ordered: true });
-    s.fc = pc.createDataChannel('file', { ordered: true }); // app transfers go straight PC -> phone (nothing passes through the relay)
+    s.fc = pc.createDataChannel('file', { ordered: true }); // files go straight PC <-> phone (nothing passes through the relay)
+    s.fc.binaryType = 'arraybuffer';
+    let rx = null;
+    s.fc.onmessage = async (e) => {
+      if (typeof e.data === 'string') {
+        let j; try { j = JSON.parse(e.data); } catch (_) { return; }
+        if (j.t === 'file') rx = { id: j.id, name: j.name, size: j.size, parts: [], got: 0 };
+        else if (j.t === 'fileend' && rx && rx.id === j.id) {
+          const r = rx; rx = null; let ok = r.got === r.size, err = ok ? '' : 'incomplete transfer';
+          if (ok) { try { const all = new Uint8Array(r.got); let o = 0; for (const p of r.parts) { all.set(p, o); o += p.length; } const p = await MX.invoke('remote.saveFile', { sid, name: r.name, bytes: all }); toast('Received from phone: ' + r.name); } catch (er) { ok = false; err = String(er.message || er); } }
+          send(s, { t: 'filedone', id: j.id, ok, err });
+        }
+      } else if (rx) { const u = new Uint8Array(e.data); rx.parts.push(u); rx.got += u.length; if (rx.got > 300 * 1024 * 1024) { rx = null; send(s, { t: 'filedone', ok: false, err: 'too large (max 300 MB from phone)' }); } }
+    };
     s.mv = pc.createDataChannel('mv', { ordered: false, maxRetransmits: 0 });
     const onMsg = (e) => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } handle(sid, s, m); };
     s.ch.onmessage = onMsg; s.mv.onmessage = onMsg;
@@ -52,6 +65,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
 
   async function handle(sid, s, m) {
     if (m.t === 'ping') return send(s, { t: 'pong', ts: m.ts });
+    if (m.t === 'clipget') { const t = await MX.invoke('remote.clip', { sid }).catch(() => ''); return send(s, { t: 'clip', s: t }); }
     if (m.t === 'filedone') { xfer = null; refresh(); return toast(m.ok ? 'Sent — tap Install on your phone' : 'Phone: ' + (m.err || 'failed'), !m.ok); }
     if (m.t === 'quality') { for (const sd of s.pc.getSenders()) tune(sd, m.kbps); return; }
     if (m.t === 'screen') {
@@ -92,8 +106,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     fc.send(JSON.stringify({ t: 'fileend', id }));
   }
   async function sendFiles(files) {
-    files = [...files].filter((f) => /\.apk$/i.test(f.name));
-    if (!files.length) return toast('Choose an .apk file (split .apks are not supported for phone transfer)', true);
+    files = [...files]; if (!files.length) return;
     const targets = [...sess.values()].filter((s) => s.fc && s.fc.readyState === 'open');
     if (!targets.length) return toast('Open Mirrotex Remote on your phone and connect to this PC first', true);
     try {
@@ -134,9 +147,9 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
           <div class="field" style="margin-top:8px"><input id="rmCode" readonly value="${esc(pairing.code)}" onclick="this.select()"><button class="cta" data-act="rmcopy" title="Copy pairing link">${icon('copy', 16)}</button></div>
           <button class="opt" data-act="rmcancel">Cancel</button></div></div>`
         : `<button class="cta wide" data-act="rmpair" ${on ? '' : 'disabled'}>${icon('phone', 16)} Pair a new phone</button>`}
-      <div class="sec">Install an app on your phone</div>
-      <div class="drop" id="rmDrop" data-act="rmpick" style="cursor:pointer"><div class="cloud">${icon('upload', 26)}</div>${xfer ? `<b>Sending ${esc(xfer.name)} — ${xfer.pct}%</b>` : '<b>Drop an .apk here</b>or click to choose'}<br><small>${canSend() ? 'Phone connected — goes straight to it, then confirm the install on the phone' : 'Open Mirrotex Remote on the phone and connect to this PC first'}</small></div>
-      <input type="file" id="rmApk" accept=".apk" hidden>
+      <div class="sec">Send a file or app to your phone</div>
+      <div class="drop" id="rmDrop" data-act="rmpick" style="cursor:pointer"><div class="cloud">${icon('upload', 26)}</div>${xfer ? `<b>Sending ${esc(xfer.name)} — ${xfer.pct}%</b>` : '<b>Drop a file or .apk here</b>or click to choose'}<br><small>${canSend() ? 'Phone connected — goes straight to it, then confirm the install on the phone' : 'Open Mirrotex Remote on the phone and connect to this PC first'}</small></div>
+      <input type="file" id="rmApk" hidden>
       <div class="sec">Paired phones</div>
       ${st && st.devices.length ? st.devices.map(dev).join('') : '<p style="color:var(--muted);padding:2px 10px">No phones yet.</p>'}
       <div class="sec">Internet relay</div>
