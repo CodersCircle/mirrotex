@@ -420,6 +420,29 @@ class Session extends ChangeNotifier {
 
   void clipGet() => send({'t': 'clipget'});
 
+  /// Saves the current frame of the PC screen as a PNG on the phone.
+  Future<void> screenshot() async {
+    try {
+      final tracks = renderer.srcObject?.getVideoTracks() ?? [];
+      if (tracks.isEmpty) {
+        note('No video yet');
+        return;
+      }
+      final buf = await tracks.first.captureFrame();
+      Directory dir = await getTemporaryDirectory();
+      try {
+        final d = await getExternalStorageDirectories(type: StorageDirectory.pictures);
+        if (d != null && d.isNotEmpty) dir = d.first;
+      } catch (_) {}
+      final f = File('${dir.path}/mirrotex-${DateTime.now().millisecondsSinceEpoch}.png');
+      await f.writeAsBytes(buf.asUint8List());
+      note('Screenshot saved: ${f.path.split(RegExp(r'[\\/]')).last}');
+      await OpenFilex.open(f.path, type: 'image/png');
+    } catch (e) {
+      note('Screenshot failed: $e');
+    }
+  }
+
   Future<void> _closeFile({bool delete = false}) async {
     final o = _fout;
     _fout = null;

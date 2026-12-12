@@ -379,46 +379,51 @@ class _RemoteScreenState extends State<RemoteScreen> {
 
   Widget get _sep => const Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 12), child: VerticalDivider(width: 1, color: Colors.white24));
 
-  /// Every key a phone keyboard lacks, in ONE row that scrolls sideways.
-  Widget _keyStrip() {
-    Widget k(String l, String key, {List<String> mods = const []}) => _chip(l, () => _key(key, mods: mods));
-    return Container(
-      height: 46,
-      color: const Color(0xFF0B0B10),
-      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 4), children: [
-        _chip(_kbOpen ? 'Hide' : 'Keyboard', _toggleSoftKeyboard, on: _kbOpen, icon: Icons.keyboard_rounded),
-        _sep,
-        _chip('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
-        _chip('Alt', () => setState(() => _alt = !_alt), on: _alt),
-        _chip('Shift', () => setState(() => _shift = !_shift), on: _shift),
-        k('Win', 'Meta'),
-        _sep,
-        k('Esc', 'Escape'), k('Tab', 'Tab'), k('Enter', 'Enter'), k('Back', 'Backspace'), k('Del', 'Delete'), k('Space', 'Space'),
-        _sep,
-        k('↑', 'ArrowUp'), k('↓', 'ArrowDown'), k('←', 'ArrowLeft'), k('→', 'ArrowRight'),
-        k('Home', 'Home'), k('End', 'End'), k('PgUp', 'PageUp'), k('PgDn', 'PageDown'), k('Ins', 'Insert'),
-        _sep,
-        _chip('Phone clip → PC', _phoneClipToPc, icon: Icons.content_paste_go_rounded),
-        _chip('PC → phone clip', _pcClipToPhone, icon: Icons.copy_rounded),
-        _chip('Send file', _pickFile, icon: Icons.upload_file_rounded),
-        _sep,
-        k('Copy', 'c', mods: ['ctrl']), k('Paste', 'v', mods: ['ctrl']), k('Cut', 'x', mods: ['ctrl']), k('Undo', 'z', mods: ['ctrl']), k('Redo', 'y', mods: ['ctrl']),
-        k('Select all', 'a', mods: ['ctrl']), k('Save', 's', mods: ['ctrl']), k('Find', 'f', mods: ['ctrl']),
-        _sep,
-        k('Palette', 'p', mods: ['ctrl', 'shift']), k('Quick open', 'p', mods: ['ctrl']), k('Terminal', '`', mods: ['ctrl']), k('Sidebar', 'b', mods: ['ctrl']),
-        k('Chat', 'i', mods: ['ctrl']), k('Comment', '/', mods: ['ctrl']), k('Close tab', 'w', mods: ['ctrl']), k('New tab', 't', mods: ['ctrl']),
-        _sep,
-        k('Alt+Tab', 'Tab', mods: ['alt']), k('Win+D', 'd', mods: ['meta']), k('Win+L', 'l', mods: ['meta']), k('Alt+F4', 'F4', mods: ['alt']), k('Ctrl+Alt+T', 't', mods: ['ctrl', 'alt']),
-        _sep,
-        for (var i = 1; i <= 12; i++) k('F$i', 'F$i'),
-      ]),
-    );
+  Widget Function(String, String, {List<String> mods}) get _k => (String l, String key, {List<String> mods = const []}) => _chip(l, () => _key(key, mods: mods));
+
+  /// Every key a phone keyboard lacks.
+  List<Widget> _keyItems() {
+    final k = _k;
+    return [
+      _chip('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
+      _chip('Alt', () => setState(() => _alt = !_alt), on: _alt),
+      _chip('Shift', () => setState(() => _shift = !_shift), on: _shift),
+      k('Win', 'Meta'),
+      _sep,
+      k('Esc', 'Escape'), k('Tab', 'Tab'), k('Enter', 'Enter'), k('Back', 'Backspace'), k('Del', 'Delete'), k('Space', 'Space'),
+      _sep,
+      k('↑', 'ArrowUp'), k('↓', 'ArrowDown'), k('←', 'ArrowLeft'), k('→', 'ArrowRight'),
+      k('Home', 'Home'), k('End', 'End'), k('PgUp', 'PageUp'), k('PgDn', 'PageDown'), k('Ins', 'Insert'),
+      _sep,
+      k('Copy', 'c', mods: ['ctrl']), k('Paste', 'v', mods: ['ctrl']), k('Cut', 'x', mods: ['ctrl']), k('Undo', 'z', mods: ['ctrl']), k('Redo', 'y', mods: ['ctrl']),
+      k('Select all', 'a', mods: ['ctrl']), k('Save', 's', mods: ['ctrl']), k('Find', 'f', mods: ['ctrl']),
+      _sep,
+      k('Palette', 'p', mods: ['ctrl', 'shift']), k('Quick open', 'p', mods: ['ctrl']), k('Terminal', '`', mods: ['ctrl']), k('Sidebar', 'b', mods: ['ctrl']),
+      k('Chat', 'i', mods: ['ctrl']), k('Comment', '/', mods: ['ctrl']), k('Close tab', 'w', mods: ['ctrl']), k('New tab', 't', mods: ['ctrl']),
+      _sep,
+      k('Alt+Tab', 'Tab', mods: ['alt']), k('Win+D', 'd', mods: ['meta']), k('Win+L', 'l', mods: ['meta']), k('Alt+F4', 'F4', mods: ['alt']), k('Ctrl+Alt+T', 't', mods: ['ctrl', 'alt']),
+      _sep,
+      for (var i = 1; i <= 12; i++) k('F$i', 'F$i'),
+    ];
   }
 
+  /// Tools: on-screen keyboard, screenshot, file share, clipboard.
+  List<Widget> _toolItems() => [
+        _chip(_kbOpen ? 'Hide keyboard' : 'Keyboard', _toggleSoftKeyboard, on: _kbOpen, icon: Icons.keyboard_rounded),
+        _chip('Screenshot', s.screenshot, icon: Icons.screenshot_rounded),
+        _chip('Send file', _pickFile, icon: Icons.upload_file_rounded),
+        _chip('Phone clip → PC', _phoneClipToPc, icon: Icons.content_paste_go_rounded),
+        _chip('PC → phone clip', _pcClipToPhone, icon: Icons.copy_rounded),
+      ];
+
+  Widget _row(List<Widget> items, {double h = 44}) => Container(
+        height: h,
+        color: const Color(0xFF0B0B10),
+        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 4), children: items),
+      );
+
   /// Small relative trackpad shown between the key row and the on-screen keyboard.
-  Widget _pad() => SizedBox(
-        height: 96,
-        child: Container(
+  Widget _pad() => Container(
           margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
           decoration: BoxDecoration(color: const Color(0xFF15151C), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white12)),
           child: Listener(
@@ -429,8 +434,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
             onPointerCancel: _cancel,
             child: const Center(child: Text('TRACKPAD', style: TextStyle(fontSize: 11, color: Colors.white24, letterSpacing: 1.4))),
           ),
-        ),
-      );
+        );
 
   Widget _screenView(bool live) => LayoutBuilder(builder: (ctx, c) {
         _box = Size(c.maxWidth, c.maxHeight);
@@ -539,6 +543,30 @@ class _RemoteScreenState extends State<RemoteScreen> {
         ]),
       );
 
+  Widget _typingField() => SizedBox(
+        height: 40,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: TextField(
+            controller: _kb,
+            focusNode: _kbFocus,
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: TextInputAction.send,
+            decoration: const InputDecoration(hintText: 'Type → sent to PC', border: InputBorder.none, isDense: true),
+            onChanged: (v) {
+              if (v.isEmpty) return;
+              s.send({'t': 'text', 's': v});
+              _kb.clear();
+            },
+            onSubmitted: (_) {
+              _key('Enter');
+              _kbFocus.requestFocus();
+            },
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final live = s.link == Link.live;
@@ -551,37 +579,41 @@ class _RemoteScreenState extends State<RemoteScreen> {
           focusNode: _hwFocus,
           autofocus: true,
           onKeyEvent: _hwKey,
-          child: Column(children: [
-            if (!_full) _header(live),
-            Expanded(child: _screenView(live)),
-            if (keys) _keyStrip(),
-            // typing field lives right under the key row; the system keyboard opens below it, with the trackpad in between
-            if (keys && _kbOpen) _pad(),
-            if (keys && _kbOpen)
-              SizedBox(
-                height: 40,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: TextField(
-                    controller: _kb,
-                    focusNode: _kbFocus,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    textInputAction: TextInputAction.send,
-                    decoration: const InputDecoration(hintText: 'Type → sent to PC', border: InputBorder.none, isDense: true),
-                    onChanged: (v) {
-                      if (v.isEmpty) return;
-                      s.send({'t': 'text', 's': v});
-                      _kb.clear();
-                    },
-                    onSubmitted: (_) {
-                      _key('Enter');
-                      _kbFocus.requestFocus();
-                    },
-                  ),
+          child: OrientationBuilder(builder: (ctx, o) {
+            if (o == Orientation.landscape) {
+              // screen on the left; keys (vertical), then trackpad, then tools on the right
+              return Column(children: [
+                if (!_full) _header(live),
+                Expanded(
+                  child: Row(children: [
+                    Expanded(child: _screenView(live)),
+                    if (keys)
+                      SizedBox(
+                        width: (MediaQuery.of(ctx).size.width * .38).clamp(250.0, 380.0),
+                        child: Container(
+                          color: const Color(0xFF0B0B10),
+                          child: Column(children: [
+                            Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(4, 4, 4, 0), child: Wrap(children: [..._keyItems().map((w) => w is Padding && w.child is Material ? SizedBox(height: 44, child: w) : const SizedBox(width: 6, height: 44))]))),
+                            if (_kbOpen) _typingField(),
+                            SizedBox(height: 110, child: _pad()),
+                            _row(_toolItems(), h: 46),
+                          ]),
+                        ),
+                      ),
+                  ]),
                 ),
-              ),
-          ]),
+              ]);
+            }
+            // portrait: screen, keys, big trackpad, then tools (screenshot, file share, clipboard…)
+            return Column(children: [
+              if (!_full) _header(live),
+              Expanded(flex: 5, child: _screenView(live)),
+              if (keys) _row(_keyItems(), h: 44),
+              if (keys && _kbOpen) _typingField(),
+              if (keys) Expanded(flex: 4, child: _pad()),
+              if (keys) _row(_toolItems(), h: 46),
+            ]);
+          }),
         ),
       ),
     );
