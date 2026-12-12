@@ -1,4 +1,9 @@
 # Changelog
+## 0.2.1
+- Phone remote: internet relay over plain PHP hosting (HTTP long-poll), so mobile data / other networks work without a Node server.
+- Phone remote: keys panel below the screen (portrait) / beside it (landscape), TURN support.
+- Website: light theme, phone-app download page with QR code.
+
 ## 0.1.4
 - Desktop app: web / Flutter preview now renders at the real phone viewport (e.g. 393 px for iPhone 15) instead of a 980 px desktop-style layout.
 
