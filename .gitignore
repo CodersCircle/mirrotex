@@ -14,3 +14,4 @@ mobile/.dart_tool/
 
 # big binaries live only on the Hostinger server, not in git
 docs/app/*.apk
+.apkbuild.log
