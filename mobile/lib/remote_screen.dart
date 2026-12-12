@@ -195,7 +195,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
       return;
     }
     final d = e.localPosition - prev;
-    if (!_moved && (e.localPosition - _start!).distance > 8) _moved = true;
+    if (!_moved && (e.localPosition - _start!).distance > 10) _moved = true;
     if (!_moved) return;
     // long-press then drag = hold the left button (select text, move windows)
     if (!_dragging && _t0 != null && DateTime.now().difference(_t0!).inMilliseconds > 450 && (e.localPosition - _start!).distance < 24) {
@@ -231,22 +231,18 @@ class _RemoteScreenState extends State<RemoteScreen> {
       return;
     }
     if (_ptr.isNotEmpty) return;
+    // Like a real mouse/trackpad: only a quick, still tap clicks. Holding, swiping, scrolling or pinching never clicks.
     final dur = _t0 == null ? 0 : DateTime.now().difference(_t0!).inMilliseconds;
-    if (wasTwo && fingers == 2 && !_moved && dur < 400) {
-      s.send({'t': 'click', 'b': 'right'});
+    if (wasTwo && fingers == 2 && !_moved && !_pinching && dur < 260) {
+      s.send({'t': 'click', 'b': 'right'}); // two-finger tap = right click
       HapticFeedback.selectionClick();
-    } else if (!wasTwo && !_moved) {
-      if (dur > 450) {
-        s.send({'t': 'click', 'b': 'right'});
-        HapticFeedback.mediumImpact();
-      } else {
-        final now = DateTime.now();
-        final dbl = _tapAt != null && now.difference(_lastTap).inMilliseconds < 320;
-        _lastTap = now;
-        _tapAt = _start;
-        s.send(dbl ? {'t': 'click', 'b': 'left', 'n': 2} : {'t': 'click', 'b': 'left'});
-        if (dbl) _tapAt = null;
-      }
+    } else if (!wasTwo && !_moved && dur < 260) {
+      final now = DateTime.now();
+      final dbl = _tapAt != null && _start != null && now.difference(_lastTap).inMilliseconds < 300 && (_start! - _tapAt!).distance < 30;
+      _lastTap = now;
+      _tapAt = _start;
+      s.send(dbl ? {'t': 'click', 'b': 'left', 'n': 2} : {'t': 'click', 'b': 'left'});
+      if (dbl) _tapAt = null;
     }
     _twoFinger = false;
   }
@@ -424,17 +420,37 @@ class _RemoteScreenState extends State<RemoteScreen> {
 
   /// Small relative trackpad shown between the key row and the on-screen keyboard.
   Widget _pad() => Container(
-          margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-          decoration: BoxDecoration(color: const Color(0xFF15151C), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white12)),
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (e) => _down(e, pad: true),
-            onPointerMove: _move,
-            onPointerUp: _up,
-            onPointerCancel: _cancel,
-            child: const Center(child: Text('TRACKPAD', style: TextStyle(fontSize: 11, color: Colors.white24, letterSpacing: 1.4))),
+        margin: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        decoration: BoxDecoration(color: const Color(0xFF15151C), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white12)),
+        child: Column(children: [
+          Expanded(
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) => _down(e, pad: true),
+              onPointerMove: _move,
+              onPointerUp: _up,
+              onPointerCancel: _cancel,
+              child: const Center(child: Text('TRACKPAD', style: TextStyle(fontSize: 11, color: Colors.white24, letterSpacing: 1.4))),
+            ),
           ),
-        );
+          SizedBox(
+            height: 38,
+            child: Row(children: [
+              for (final b in const [['Left', 'left'], ['Middle', 'middle'], ['Right', 'right']])
+                Expanded(
+                  child: InkWell(
+                    onTap: () => s.send({'t': 'click', 'b': b[1]}),
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.white12), right: BorderSide(color: Colors.white10))),
+                      child: Text(b[0], style: const TextStyle(fontSize: 12, color: Colors.white60)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ]),
+      );
 
   Widget _screenView(bool live) => LayoutBuilder(builder: (ctx, c) {
         _box = Size(c.maxWidth, c.maxHeight);
