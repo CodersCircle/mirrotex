@@ -319,6 +319,26 @@ class _RemoteScreenState extends State<RemoteScreen> {
               Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
               if (s.link == Link.failed) const Padding(padding: EdgeInsets.all(10), child: Text('Make sure Mirrotex is running on your PC.\nRetrying automatically…', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 12))),
             ])),
+          if (s.xferName != null || s.xferMsg.isNotEmpty)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: Material(
+                color: const Color(0xEE22222C),
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: s.xferName != null
+                      ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Receiving ${s.xferName} from your PC — ${(s.xferPct * 100).round()}%', style: const TextStyle(fontSize: 13)),
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(value: s.xferPct),
+                        ])
+                      : Text(s.xferMsg, style: const TextStyle(fontSize: 13, color: Colors.orangeAccent)),
+                ),
+              ),
+            ),
           if (live && !s.control) const Positioned(top: 8, left: 0, right: 0, child: Center(child: Chip(label: Text('View only — enable control on the PC')))),
           if (live && s.control && !s.injectorOk) const Positioned(top: 8, left: 0, right: 0, child: Center(child: Chip(label: Text('PC input unavailable (check OS permissions)')))),
           Positioned.fill(

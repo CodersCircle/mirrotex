@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'models.dart';
 import 'signal.dart';
 
@@ -22,6 +24,13 @@ class Session extends ChangeNotifier {
   List<Map<String, dynamic>> screens = [];
   int curScreen = 0;
   String hostName = '';
+  // an app being pushed from the PC (Mirrotex → "Install an app on your phone")
+  String? xferName;
+  double xferPct = 0;
+  String xferMsg = '';
+  RandomAccessFile? _fout;
+  String _fpath = '', _fid = '';
+  int _fsize = 0, _fgot = 0;
 
   Sig? _ws;
   StreamSubscription? _wsSub;
@@ -234,7 +243,7 @@ class Session extends ChangeNotifier {
     p.onDataChannel = (ch) {
       if (ch.label == 'ctl') _ctl = ch;
       if (ch.label == 'mv') _mv = ch;
-      ch.onMessage = (m) => _onData(m.text);
+      ch.onMessage = ch.label == 'file' ? _onFile : (m) => _onData(m.text);
     };
     p.onConnectionState = (s) {
       if (s == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
@@ -278,6 +287,69 @@ class Session extends ChangeNotifier {
         notifyListeners();
         break;
     }
+  }
+
+  Future<void> _onFile(RTCDataChannelMessage m) async {
+    try {
+      if (m.isBinary) {
+        final out = _fout;
+        if (out == null) return;
+        await out.writeFrom(m.binary);
+        _fgot += m.binary.length;
+        if (_fsize > 0) xferPct = _fgot / _fsize;
+        notifyListeners();
+        return;
+      }
+      final j = jsonDecode(m.text) as Map<String, dynamic>;
+      if (j['t'] == 'file') {
+        final name = (j['name'] as String? ?? 'app.apk').split(RegExp(r'[\\/]')).last;
+        final size = (j['size'] as num?)?.toInt() ?? 0;
+        if (!name.toLowerCase().endsWith('.apk') || size <= 0 || size > 600 * 1024 * 1024) {
+          send({'t': 'filedone', 'id': j['id'], 'ok': false, 'err': 'Only .apk files up to 600 MB are accepted'});
+          return;
+        }
+        await _closeFile(delete: true);
+        final dir = await getTemporaryDirectory();
+        _fpath = '${dir.path}/mirrotex-$name';
+        _fout = await File(_fpath).open(mode: FileMode.write);
+        _fid = j['id'] as String;
+        _fsize = size;
+        _fgot = 0;
+        xferName = name;
+        xferPct = 0;
+        xferMsg = '';
+        notifyListeners();
+      } else if (j['t'] == 'fileend' && j['id'] == _fid) {
+        final ok = _fgot == _fsize;
+        final path = _fpath, name = xferName;
+        await _closeFile(delete: !ok);
+        send({'t': 'filedone', 'id': _fid, 'ok': ok, if (!ok) 'err': 'incomplete transfer'});
+        xferName = null;
+        notifyListeners();
+        if (ok) {
+          final r = await OpenFilex.open(path, type: 'application/vnd.android.package-archive');
+          if (r.type != ResultType.done) {
+            xferMsg = 'Could not open installer for $name: ${r.message}';
+            notifyListeners();
+          }
+        }
+      }
+    } catch (e) {
+      await _closeFile(delete: true);
+      xferName = null;
+      xferMsg = 'Transfer failed: $e';
+      send({'t': 'filedone', 'id': _fid, 'ok': false, 'err': '$e'});
+      notifyListeners();
+    }
+  }
+
+  Future<void> _closeFile({bool delete = false}) async {
+    final o = _fout;
+    _fout = null;
+    try {
+      await o?.close();
+      if (delete && _fpath.isNotEmpty) await File(_fpath).delete();
+    } catch (_) {}
   }
 
   void _startPing() {

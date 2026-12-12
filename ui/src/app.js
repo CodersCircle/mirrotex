@@ -689,7 +689,7 @@ function wireSheet() {
 }
 async function installFiles(files) {
   files = files.filter((f) => /\.(apk|apks)$/i.test(f.name)); if (!files.length) return toast('Choose .apk files', true);
-  if (!isAndroid()) return toast('Select an Android device first', true);
+  if (!isAndroid()) { if (remote && remote.canSend()) return remote.sendFiles(files); return toast('Select an Android device first', true); }
   busy(`Installing ${files.length} file${files.length > 1 ? 's' : ''}…`);
   try {
     const payload = [];
@@ -722,7 +722,7 @@ document.addEventListener('click', async (e) => {
     case 'close': closeSheet(); break;
     case 'web': openSheet('web'); break;
     case 'remote': openSheet('remote'); break;
-    case 'rmon': case 'rmpair': case 'rmcancel': case 'rmcopy': case 'rmdel': case 'rmctl': case 'rmrelay': case 'rmturn': remote && remote.act(act, d); break;
+    case 'rmpick': case 'rmon': case 'rmpair': case 'rmcancel': case 'rmcopy': case 'rmdel': case 'rmctl': case 'rmrelay': case 'rmturn': remote && remote.act(act, d); break;
     case 'files': case 'logcat': case 'shell': if (!isAndroid()) return toast('Select an Android device first', true); if (act === 'logcat') logLines = []; openSheet(act); break;
     case 'pick': closeSheet(); selectDevice(d.id); break;
     case 'preset': save({ preset: +d.i }); if (S.web) openWeb(S.web.url, +d.i); else renderSheet(); break;

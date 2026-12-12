@@ -5,6 +5,7 @@ const STUN = { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:1
 const iceFor = (turn) => { const [url, username, credential] = String(turn || '').split(',').map((x) => x.trim()); return url ? [STUN, { urls: [url], username, credential }] : [STUN]; };
 
 export function createRemote({ MX, icon, esc, toast, refresh }) {
+  let xfer = null; // { name, pct } while an app is being sent to a phone
   let status = null, pairing = null, countdown = null, srcs = [], screenIdx = 0, stream = null, streamIdx = -1;
   const sess = new Map(); // sid -> { pc, ch, name }
 
@@ -30,6 +31,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     sess.set(sid, s);
     for (const t of st.getTracks()) pc.addTrack(t, st);
     s.ch = pc.createDataChannel('ctl', { ordered: true });
+    s.fc = pc.createDataChannel('file', { ordered: true }); // app transfers go straight PC -> phone (nothing passes through the relay)
     s.mv = pc.createDataChannel('mv', { ordered: false, maxRetransmits: 0 });
     const onMsg = (e) => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } handle(sid, s, m); };
     s.ch.onmessage = onMsg; s.mv.onmessage = onMsg;
@@ -50,6 +52,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
 
   async function handle(sid, s, m) {
     if (m.t === 'ping') return send(s, { t: 'pong', ts: m.ts });
+    if (m.t === 'filedone') { xfer = null; refresh(); return toast(m.ok ? 'Sent — tap Install on your phone' : 'Phone: ' + (m.err || 'failed'), !m.ok); }
     if (m.t === 'quality') { for (const sd of s.pc.getSenders()) tune(sd, m.kbps); return; }
     if (m.t === 'screen') {
       screenIdx = Math.max(0, m.i | 0);
@@ -69,6 +72,38 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     try { s.ch && s.ch.close(); s.mv && s.mv.close(); s.pc.close(); } catch (_) {}
     if (!sess.size && stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; streamIdx = -1; }
   }
+
+  const canSend = () => [...sess.values()].some((s) => s.fc && s.fc.readyState === 'open');
+  async function sendOne(fc, f) {
+    const id = Math.random().toString(36).slice(2);
+    fc.bufferedAmountLowThreshold = 1 << 20;
+    fc.send(JSON.stringify({ t: 'file', id, name: f.name, size: f.size }));
+    const CH = 16384, BLOCK = 1 << 20; let sent = 0, lastUi = 0;
+    for (let o = 0; o < f.size; o += BLOCK) {
+      const buf = new Uint8Array(await f.slice(o, o + BLOCK).arrayBuffer());
+      for (let i = 0; i < buf.length; i += CH) {
+        if (fc.readyState !== 'open') throw new Error('Phone disconnected');
+        if (fc.bufferedAmount > (4 << 20)) await new Promise((r) => { fc.onbufferedamountlow = () => { fc.onbufferedamountlow = null; r(); }; });
+        fc.send(buf.subarray(i, i + CH)); sent += Math.min(CH, buf.length - i);
+      }
+      xfer = { name: f.name, pct: Math.round(sent * 100 / f.size) };
+      if (Date.now() - lastUi > 300) { lastUi = Date.now(); refresh(); }
+    }
+    fc.send(JSON.stringify({ t: 'fileend', id }));
+  }
+  async function sendFiles(files) {
+    files = [...files].filter((f) => /\.apk$/i.test(f.name));
+    if (!files.length) return toast('Choose an .apk file (split .apks are not supported for phone transfer)', true);
+    const targets = [...sess.values()].filter((s) => s.fc && s.fc.readyState === 'open');
+    if (!targets.length) return toast('Open Mirrotex Remote on your phone and connect to this PC first', true);
+    try {
+      for (const f of files) { xfer = { name: f.name, pct: 0 }; refresh(); await sendOne(targets[0].fc, f); }
+      xfer = null; refresh(); toast('Sent to ' + targets[0].name + ' — confirm the install on your phone');
+    } catch (e) { xfer = null; refresh(); toast(String(e.message || e), true); }
+  }
+  document.addEventListener('change', (e) => { const t = e.target; if (t && t.id === 'rmApk') { const fl = [...t.files]; t.value = ''; sendFiles(fl); } });
+  document.addEventListener('dragover', (e) => { if (e.target.closest && e.target.closest('#rmDrop')) e.preventDefault(); });
+  document.addEventListener('drop', (e) => { if (e.target.closest && e.target.closest('#rmDrop')) { e.preventDefault(); e.stopPropagation(); sendFiles(e.dataTransfer.files); } }, true);
 
   MX.on('remote:status', (s) => { status = s; refresh(); });
   MX.on('remote:end', ({ sid }) => endSession(sid));
@@ -99,6 +134,9 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
           <div class="field" style="margin-top:8px"><input id="rmCode" readonly value="${esc(pairing.code)}" onclick="this.select()"><button class="cta" data-act="rmcopy" title="Copy pairing link">${icon('copy', 16)}</button></div>
           <button class="opt" data-act="rmcancel">Cancel</button></div></div>`
         : `<button class="cta wide" data-act="rmpair" ${on ? '' : 'disabled'}>${icon('phone', 16)} Pair a new phone</button>`}
+      <div class="sec">Install an app on your phone</div>
+      <div class="drop" id="rmDrop" data-act="rmpick" style="cursor:pointer"><div class="cloud">${icon('upload', 26)}</div>${xfer ? `<b>Sending ${esc(xfer.name)} — ${xfer.pct}%</b>` : '<b>Drop an .apk here</b>or click to choose'}<br><small>${canSend() ? 'Phone connected — goes straight to it, then confirm the install on the phone' : 'Open Mirrotex Remote on the phone and connect to this PC first'}</small></div>
+      <input type="file" id="rmApk" accept=".apk" hidden>
       <div class="sec">Paired phones</div>
       ${st && st.devices.length ? st.devices.map(dev).join('') : '<p style="color:var(--muted);padding:2px 10px">No phones yet.</p>'}
       <div class="sec">Internet relay</div>
@@ -115,6 +153,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     if (a === 'rmpair') { try { pairing = await MX.invoke('remote.pair'); } catch (e) { return toast(String(e.message || e), true); } refresh(); clearInterval(countdown); countdown = setInterval(() => { const el = document.getElementById('rmLeft'); if (!el || !pairing) return clearInterval(countdown); if (pairing.expires <= Date.now()) { pairing = null; reload(); } else el.textContent = left(pairing.expires); }, 1000); return; }
     if (a === 'rmcancel') { pairing = null; return run('remote.cancel'); }
     if (a === 'rmcopy') { const v = pairing && pairing.code; try { await navigator.clipboard.writeText(v); toast('Pairing link copied'); } catch (_) { const i = document.getElementById('rmCode'); i && i.select(); document.execCommand('copy'); toast('Pairing link copied'); } return; }
+    if (a === 'rmpick') return document.getElementById('rmApk').click();
     if (a === 'rmdel') return run('remote.remove', { id: d.id });
     if (a === 'rmctl') return run('remote.control', { id: d.id, on: d.on === '1' });
     if (a === 'rmturn') return run('remote.turn', { v: document.getElementById('rmTurn').value });
@@ -122,5 +161,5 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
   }
   // a freshly paired phone ends the pairing view
   MX.on('remote:status', (s) => { if (pairing && s.devices.length && !s.pairing) { pairing = null; } });
-  return { html, act, reload, onOpen: reload };
+  return { html, act, reload, onOpen: reload, canSend, sendFiles };
 }
