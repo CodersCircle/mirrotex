@@ -142,14 +142,184 @@ class _RemoteScreenState extends State<RemoteScreen> {
     if (_ctrl || _alt || _shift) setState(() => _ctrl = _alt = _shift = false);
   }
 
-  Widget _chip(String label, VoidCallback f, {bool on = false}) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
-        child: Material(
-          color: on ? const Color(0xFF7B45F6) : const Color(0xFF22222C),
-          borderRadius: BorderRadius.circular(10),
-          child: InkWell(borderRadius: BorderRadius.circular(10), onTap: f, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+  Widget _chip(String label, VoidCallback f, {bool on = false, double? w}) => Padding(
+        padding: const EdgeInsets.all(3),
+        child: SizedBox(
+          width: w,
+          child: Material(
+            color: on ? const Color(0xFF7B45F6) : const Color(0xFF22222C),
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: f,
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), child: Center(child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+            ),
+          ),
         ),
       );
+
+  Widget _group(String title, List<Widget> kids) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.fromLTRB(6, 4, 0, 0), child: Text(title, style: const TextStyle(fontSize: 11, color: Colors.white38, letterSpacing: .6))),
+          Wrap(children: kids),
+        ]),
+      );
+
+  /// Keys a phone keyboard does not have: modifiers, arrows, F-keys, navigation and handy combos.
+  Widget _keysPanel() {
+    Widget k(String l, String key, {List<String> mods = const []}) => _chip(l, () => _key(key, mods: mods));
+    return Container(
+      color: const Color(0xFF0B0B10),
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+          child: Row(children: [
+            _chip(_kbOpen ? 'Hide phone keyboard' : 'Phone keyboard', () {
+              setState(() => _kbOpen = !_kbOpen);
+              _kbOpen ? _kbFocus.requestFocus() : _kbFocus.unfocus();
+            }, on: _kbOpen),
+            if (_kbOpen)
+              Expanded(
+                child: TextField(
+                  controller: _kb,
+                  focusNode: _kbFocus,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.send,
+                  decoration: const InputDecoration(hintText: 'Type → sent to PC', border: InputBorder.none, isDense: true),
+                  onChanged: (v) {
+                    if (v.isEmpty) return;
+                    s.send({'t': 'text', 's': v});
+                    _kb.clear();
+                  },
+                  onSubmitted: (_) {
+                    _key('Enter');
+                    _kbFocus.requestFocus();
+                  },
+                ),
+              ),
+          ]),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _group('MODIFIERS (tap, then a key)', [
+                _chip('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
+                _chip('Alt', () => setState(() => _alt = !_alt), on: _alt),
+                _chip('Shift', () => setState(() => _shift = !_shift), on: _shift),
+                k('Win', 'Meta'),
+              ]),
+              _group('KEYS', [k('Esc', 'Escape'), k('Tab', 'Tab'), k('Enter', 'Enter'), k('Back', 'Backspace'), k('Del', 'Delete'), k('Space', 'Space')]),
+              _group('ARROWS & NAVIGATION', [k('↑', 'ArrowUp'), k('↓', 'ArrowDown'), k('←', 'ArrowLeft'), k('→', 'ArrowRight'), k('Home', 'Home'), k('End', 'End'), k('PgUp', 'PageUp'), k('PgDn', 'PageDown'), k('Ins', 'Insert')]),
+              _group('EDIT', [
+                k('Copy', 'c', mods: ['ctrl']), k('Paste', 'v', mods: ['ctrl']), k('Cut', 'x', mods: ['ctrl']), k('Undo', 'z', mods: ['ctrl']), k('Redo', 'y', mods: ['ctrl']),
+                k('Select all', 'a', mods: ['ctrl']), k('Save', 's', mods: ['ctrl']), k('Find', 'f', mods: ['ctrl']),
+              ]),
+              _group('IDE & AGENT', [
+                k('Palette', 'p', mods: ['ctrl', 'shift']), k('Quick open', 'p', mods: ['ctrl']), k('Terminal', '`', mods: ['ctrl']), k('Sidebar', 'b', mods: ['ctrl']),
+                k('Chat', 'i', mods: ['ctrl']), k('Comment', '/', mods: ['ctrl']), k('Close tab', 'w', mods: ['ctrl']), k('New tab', 't', mods: ['ctrl']),
+              ]),
+              _group('WINDOWS', [k('Alt+Tab', 'Tab', mods: ['alt']), k('Win+D', 'd', mods: ['meta']), k('Win+L', 'l', mods: ['meta']), k('Alt+F4', 'F4', mods: ['alt']), k('Ctrl+Alt+T', 't', mods: ['ctrl', 'alt'])]),
+              _group('FUNCTION', [for (var i = 1; i <= 12; i++) k('F$i', 'F$i')]),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _screenView(bool live) => LayoutBuilder(builder: (ctx, c) {
+        _box = Size(c.maxWidth, c.maxHeight);
+        return Stack(children: [
+          Positioned.fill(child: RTCVideoView(s.renderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain, placeholderBuilder: (_) => const SizedBox())),
+          if (!live)
+            Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (s.link != Link.failed) const CircularProgressIndicator() else const Icon(Icons.wifi_off_rounded, size: 40, color: Colors.white54),
+              const SizedBox(height: 14),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
+              if (s.link == Link.failed) const Padding(padding: EdgeInsets.all(10), child: Text('Make sure Mirrotex is running on your PC.\nRetrying automatically…', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 12))),
+            ])),
+          if (live && !s.control) const Positioned(top: 8, left: 0, right: 0, child: Center(child: Chip(label: Text('View only — enable control on the PC')))),
+          if (live && s.control && !s.injectorOk) const Positioned(top: 8, left: 0, right: 0, child: Center(child: Chip(label: Text('PC input unavailable (check OS permissions)')))),
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: s.control ? _down : null,
+              onPointerMove: s.control ? _move : null,
+              onPointerUp: s.control ? _up : null,
+              onPointerCancel: (e) {
+                _ptr.remove(e.pointer);
+                if (_dragging) {
+                  s.send({'t': 'up', 'b': 'left'});
+                  _dragging = false;
+                }
+              },
+              child: _trackpad && live ? CustomPaint(painter: _CursorPainter(_cursor)) : const SizedBox.expand(),
+            ),
+          ),
+        ]);
+      });
+
+  Widget _header(bool live) => Container(
+        color: const Color(0xFF0B0B10),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Row(children: [
+          IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(context)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.hostName.isEmpty ? widget.pc.name : s.hostName, style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+              Text(_status, style: TextStyle(fontSize: 11, color: live ? Colors.greenAccent : Colors.white54), overflow: TextOverflow.ellipsis, maxLines: 1),
+            ]),
+          ),
+          if (s.screens.length > 1)
+            PopupMenuButton<int>(
+              icon: const Icon(Icons.monitor_rounded),
+              onSelected: s.selectScreen,
+              itemBuilder: (_) => [for (final m in s.screens) PopupMenuItem(value: m['i'] as int, child: Text('Screen ${(m['i'] as int) + 1}${m['primary'] == true ? ' (main)' : ''}  ${m['w']}×${m['h']}'))],
+            ),
+          IconButton(tooltip: _trackpad ? 'Trackpad mode' : 'Touch mode', icon: Icon(_trackpad ? Icons.mouse_rounded : Icons.touch_app_rounded), onPressed: () => setState(() => _trackpad = !_trackpad)),
+          PopupMenuButton<int>(
+            icon: const Icon(Icons.speed_rounded),
+            onSelected: s.quality,
+            itemBuilder: (_) => const [PopupMenuItem(value: 2500, child: Text('Data saver')), PopupMenuItem(value: 6000, child: Text('Balanced')), PopupMenuItem(value: 12000, child: Text('Sharp (Wi-Fi)'))],
+          ),
+          IconButton(icon: Icon(_showKeys ? Icons.keyboard_hide_rounded : Icons.keyboard_rounded), onPressed: () => setState(() => _showKeys = !_showKeys)),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final live = s.link == Link.live;
+    final showKeys = _showKeys && live && s.control;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
+        child: OrientationBuilder(builder: (ctx, o) {
+          if (o == Orientation.landscape) {
+            // display on the left, keyboard on the right
+            return Column(children: [
+              _header(live),
+              Expanded(
+                child: Row(children: [
+                  Expanded(child: _screenView(live)),
+                  if (showKeys) SizedBox(width: (MediaQuery.of(ctx).size.width * .38).clamp(260.0, 420.0), child: _keysPanel()),
+                ]),
+              ),
+            ]);
+          }
+          // portrait: display on top, keyboard below
+          return Column(children: [
+            _header(live),
+            Expanded(flex: 5, child: _screenView(live)),
+            if (showKeys) Expanded(flex: 4, child: _keysPanel()),
+          ]);
+        }),
+      ),
+    );
+  }
 
   String get _status {
     switch (s.link) {
@@ -164,141 +334,6 @@ class _RemoteScreenState extends State<RemoteScreen> {
       default:
         return '';
     }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final live = s.link == Link.live;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      resizeToAvoidBottomInset: false,
-      body: SafeArea(
-        child: Column(children: [
-          Container(
-            color: const Color(0xFF0B0B10),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(children: [
-              IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () => Navigator.pop(context)),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s.hostName.isEmpty ? widget.pc.name : s.hostName, style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-                  Text(_status, style: TextStyle(fontSize: 11, color: live ? Colors.greenAccent : Colors.white54)),
-                ]),
-              ),
-              if (s.screens.length > 1)
-                PopupMenuButton<int>(
-                  icon: const Icon(Icons.monitor_rounded),
-                  onSelected: s.selectScreen,
-                  itemBuilder: (_) => [for (final m in s.screens) PopupMenuItem(value: m['i'] as int, child: Text('Screen ${(m['i'] as int) + 1}${m['primary'] == true ? ' (main)' : ''}  ${m['w']}×${m['h']}'))],
-                ),
-              IconButton(tooltip: _trackpad ? 'Trackpad mode' : 'Touch mode', icon: Icon(_trackpad ? Icons.mouse_rounded : Icons.touch_app_rounded), onPressed: () => setState(() => _trackpad = !_trackpad)),
-              PopupMenuButton<int>(
-                icon: const Icon(Icons.speed_rounded),
-                onSelected: s.quality,
-                itemBuilder: (_) => const [PopupMenuItem(value: 2500, child: Text('Data saver')), PopupMenuItem(value: 6000, child: Text('Balanced')), PopupMenuItem(value: 12000, child: Text('Sharp (Wi-Fi)'))],
-              ),
-              IconButton(icon: Icon(_showKeys ? Icons.keyboard_hide_rounded : Icons.keyboard_rounded), onPressed: () => setState(() => _showKeys = !_showKeys)),
-            ]),
-          ),
-          Expanded(
-            child: LayoutBuilder(builder: (ctx, c) {
-              _box = Size(c.maxWidth, c.maxHeight);
-              return Stack(children: [
-                Positioned.fill(child: RTCVideoView(s.renderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain, placeholderBuilder: (_) => const SizedBox())),
-                if (!live)
-                  Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (s.link != Link.failed) const CircularProgressIndicator() else const Icon(Icons.wifi_off_rounded, size: 40, color: Colors.white54),
-                    const SizedBox(height: 14),
-                    Text(_status, style: const TextStyle(color: Colors.white70)),
-                    if (s.link == Link.failed) const Padding(padding: EdgeInsets.all(10), child: Text('Make sure Mirrotex is running on your PC.\nRetrying automatically…', textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 12))),
-                  ])),
-                if (live && !s.control) const Positioned(top: 8, left: 0, right: 0, child: Center(child: Chip(label: Text('View only — enable control on the PC')))),
-                if (live && s.control && !s.injectorOk) const Positioned(top: 8, left: 0, right: 0, child: Center(child: Chip(label: Text('PC input unavailable (check OS permissions)')))),
-                Positioned.fill(
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: s.control ? _down : null,
-                    onPointerMove: s.control ? _move : null,
-                    onPointerUp: s.control ? _up : null,
-                    onPointerCancel: (e) {
-                      _ptr.remove(e.pointer);
-                      if (_dragging) {
-                        s.send({'t': 'up', 'b': 'left'});
-                        _dragging = false;
-                      }
-                    },
-                    child: _trackpad && live ? CustomPaint(painter: _CursorPainter(_cursor)) : const SizedBox.expand(),
-                  ),
-                ),
-              ]);
-            }),
-          ),
-          if (_showKeys && live && s.control)
-            Container(
-              color: const Color(0xFF0B0B10),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(children: [
-                    _chip('Keyboard', () {
-                      setState(() => _kbOpen = !_kbOpen);
-                      _kbOpen ? _kbFocus.requestFocus() : _kbFocus.unfocus();
-                    }, on: _kbOpen),
-                    _chip('Esc', () => _key('Escape')),
-                    _chip('Tab', () => _key('Tab')),
-                    _chip('Ctrl', () => setState(() => _ctrl = !_ctrl), on: _ctrl),
-                    _chip('Alt', () => setState(() => _alt = !_alt), on: _alt),
-                    _chip('Shift', () => setState(() => _shift = !_shift), on: _shift),
-                    _chip('Win', () => _key('Meta')),
-                    _chip('↑', () => _key('ArrowUp')),
-                    _chip('↓', () => _key('ArrowDown')),
-                    _chip('←', () => _key('ArrowLeft')),
-                    _chip('→', () => _key('ArrowRight')),
-                    _chip('Enter', () => _key('Enter')),
-                    _chip('Del', () => _key('Delete')),
-                    _chip('Copy', () => _key('c', mods: ['ctrl'])),
-                    _chip('Paste', () => _key('v', mods: ['ctrl'])),
-                    _chip('Undo', () => _key('z', mods: ['ctrl'])),
-                    _chip('Save', () => _key('s', mods: ['ctrl'])),
-                    _chip('Palette', () => _key('p', mods: ['ctrl', 'shift'])),
-                    _chip('Terminal', () => _key('`', mods: ['ctrl'])),
-                    _chip('Chat', () => _key('i', mods: ['ctrl'])),
-                    _chip('Alt+Tab', () => _key('Tab', mods: ['alt'])),
-                  ]),
-                ),
-                // hidden field that receives the phone keyboard
-                SizedBox(
-                  height: _kbOpen ? 44 : 0,
-                  child: _kbOpen
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: TextField(
-                            controller: _kb,
-                            focusNode: _kbFocus,
-                            autocorrect: false,
-                            enableSuggestions: false,
-                            textInputAction: TextInputAction.send,
-                            decoration: const InputDecoration(hintText: 'Type here → sent to PC', border: InputBorder.none),
-                            onChanged: (v) {
-                              if (v.isEmpty) return;
-                              s.send({'t': 'text', 's': v});
-                              _kb.clear();
-                            },
-                            onSubmitted: (_) {
-                              _key('Enter');
-                              _kbFocus.requestFocus();
-                            },
-                          ),
-                        )
-                      : null,
-                ),
-                SizedBox(height: _kbOpen ? MediaQuery.of(context).viewInsets.bottom : 0),
-              ]),
-            ),
-        ]),
-      ),
-    );
   }
 }
 
