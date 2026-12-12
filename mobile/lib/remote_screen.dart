@@ -27,6 +27,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
   Offset _cursor = const Offset(.5, .5);
   bool _trackpad = true; // relative cursor (like a laptop trackpad) vs direct touch
   Offset? _tapAt;
+  // zoom: _zoom >= 1, _vc = the part of the remote screen (0..1) shown in the middle of the view
+  double _zoom = 1;
+  Offset _vc = const Offset(.5, .5);
+  double _pinchD = 0;
+  bool _pinching = false;
 
   @override
   void initState() {
@@ -47,7 +52,46 @@ class _RemoteScreenState extends State<RemoteScreen> {
     super.dispose();
   }
 
-  Offset _norm(Offset p) => Offset((p.dx / _box.width).clamp(0.0, 1.0), (p.dy / _box.height).clamp(0.0, 1.0));
+  Offset _norm(Offset p) => Offset(
+        (_vc.dx + (p.dx / _box.width - .5) / _zoom).clamp(0.0, 1.0),
+        (_vc.dy + (p.dy / _box.height - .5) / _zoom).clamp(0.0, 1.0),
+      );
+
+  /// Where the remote point [n] appears inside the view (0..1).
+  Offset _toView(Offset n) => Offset((n.dx - _vc.dx) * _zoom + .5, (n.dy - _vc.dy) * _zoom + .5);
+
+  void _clampView() {
+    final h = .5 / _zoom;
+    _vc = Offset(_vc.dx.clamp(h, 1 - h), _vc.dy.clamp(h, 1 - h));
+  }
+
+  void _setZoom(double z, {Offset? around}) {
+    final a = around ?? _cursor;
+    _zoom = z.clamp(1.0, 5.0);
+    if (_zoom <= 1.001) {
+      _zoom = 1;
+      _vc = const Offset(.5, .5);
+    } else {
+      _vc = a; // zoom towards the cursor / pinch point
+      _clampView();
+    }
+    setState(() {});
+  }
+
+  /// Keep the cursor inside the visible part while zoomed in.
+  void _follow() {
+    if (_zoom <= 1) return;
+    final v = _toView(_cursor);
+    var dx = 0.0, dy = 0.0;
+    if (v.dx < .12) dx = (v.dx - .12) / _zoom;
+    if (v.dx > .88) dx = (v.dx - .88) / _zoom;
+    if (v.dy < .12) dy = (v.dy - .12) / _zoom;
+    if (v.dy > .88) dy = (v.dy - .88) / _zoom;
+    if (dx != 0 || dy != 0) {
+      _vc += Offset(dx, dy);
+      _clampView();
+    }
+  }
 
   void _down(PointerDownEvent e) {
     _ptr[e.pointer] = e.localPosition;
@@ -60,10 +104,14 @@ class _RemoteScreenState extends State<RemoteScreen> {
       if (!_trackpad) {
         _cursor = _norm(e.localPosition);
         s.send({'t': 'move', 'x': _cursor.dx, 'y': _cursor.dy});
+        _follow();
       }
     } else if (_ptr.length == 2) {
       _twoFinger = true;
+      _pinching = false;
       _lastScroll = _mid();
+      final pts = _ptr.values.toList();
+      _pinchD = (pts[0] - pts[1]).distance;
     }
   }
 
@@ -74,6 +122,18 @@ class _RemoteScreenState extends State<RemoteScreen> {
     if (prev == null) return;
     _ptr[e.pointer] = e.localPosition;
     if (_twoFinger && _ptr.length >= 2) {
+      final pts = _ptr.values.toList();
+      final dist = (pts[0] - pts[1]).distance;
+      if (_pinchD > 0 && ((dist / _pinchD) - 1).abs() > .04) {
+        // pinch = zoom in / out
+        _pinching = true;
+        _moved = true;
+        _setZoom(_zoom * dist / _pinchD, around: _norm(_mid()));
+        _pinchD = dist;
+        _lastScroll = _mid();
+        return;
+      }
+      if (_pinching) return;
       final m = _mid();
       final d = m - _lastScroll;
       if (d.distance > 6) {
@@ -96,10 +156,11 @@ class _RemoteScreenState extends State<RemoteScreen> {
     if (_trackpad) {
       // acceleration for fast swipes
       final k = 1 + (d.distance / 14).clamp(0.0, 2.5);
-      _cursor = Offset((_cursor.dx + d.dx * k / _box.width).clamp(0.0, 1.0), (_cursor.dy + d.dy * k / _box.height).clamp(0.0, 1.0));
+      _cursor = Offset((_cursor.dx + d.dx * k / (_box.width * _zoom)).clamp(0.0, 1.0), (_cursor.dy + d.dy * k / (_box.height * _zoom)).clamp(0.0, 1.0));
     } else {
       _cursor = _norm(e.localPosition);
     }
+    _follow();
     s.move(_cursor.dx, _cursor.dy);
     setState(() {});
   }
@@ -142,17 +203,24 @@ class _RemoteScreenState extends State<RemoteScreen> {
     if (_ctrl || _alt || _shift) setState(() => _ctrl = _alt = _shift = false);
   }
 
+  // Small fixed-size keys so they line up in neat rows and columns.
   Widget _chip(String label, VoidCallback f, {bool on = false, double? w}) => Padding(
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(2),
         child: SizedBox(
-          width: w,
+          width: w ?? 58,
+          height: 34,
           child: Material(
             color: on ? const Color(0xFF7B45F6) : const Color(0xFF22222C),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(7),
             child: InkWell(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(7),
               onTap: f,
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11), child: Center(child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)))),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                ),
+              ),
             ),
           ),
         ),
@@ -175,10 +243,10 @@ class _RemoteScreenState extends State<RemoteScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
           child: Row(children: [
-            _chip(_kbOpen ? 'Hide phone keyboard' : 'Phone keyboard', () {
+            _chip(_kbOpen ? 'Hide kbd' : 'Keyboard', () {
               setState(() => _kbOpen = !_kbOpen);
               _kbOpen ? _kbFocus.requestFocus() : _kbFocus.unfocus();
-            }, on: _kbOpen),
+            }, on: _kbOpen, w: 84),
             if (_kbOpen)
               Expanded(
                 child: TextField(
@@ -233,7 +301,17 @@ class _RemoteScreenState extends State<RemoteScreen> {
   Widget _screenView(bool live) => LayoutBuilder(builder: (ctx, c) {
         _box = Size(c.maxWidth, c.maxHeight);
         return Stack(children: [
-          Positioned.fill(child: RTCVideoView(s.renderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain, placeholderBuilder: (_) => const SizedBox())),
+          Positioned.fill(
+            child: ClipRect(
+              child: Transform(
+                alignment: Alignment.topLeft,
+                transform: Matrix4.identity()
+                  ..translate((.5 - _vc.dx * _zoom) * _box.width, (.5 - _vc.dy * _zoom) * _box.height)
+                  ..scale(_zoom, _zoom),
+                child: RTCVideoView(s.renderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain, placeholderBuilder: (_) => const SizedBox()),
+              ),
+            ),
+          ),
           if (!live)
             Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (s.link != Link.failed) const CircularProgressIndicator() else const Icon(Icons.wifi_off_rounded, size: 40, color: Colors.white54),
@@ -256,11 +334,31 @@ class _RemoteScreenState extends State<RemoteScreen> {
                   _dragging = false;
                 }
               },
-              child: _trackpad && live ? CustomPaint(painter: _CursorPainter(_cursor)) : const SizedBox.expand(),
+              child: _trackpad && live ? CustomPaint(painter: _CursorPainter(_toView(_cursor))) : const SizedBox.expand(),
             ),
           ),
+          if (live)
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _zbtn(Icons.add_rounded, () => _setZoom(_zoom * 1.5)),
+                const SizedBox(height: 6),
+                _zbtn(Icons.remove_rounded, () => _setZoom(_zoom / 1.5)),
+                if (_zoom > 1) ...[
+                  const SizedBox(height: 6),
+                  _zbtn(Icons.fit_screen_rounded, () => _setZoom(1)),
+                ],
+              ]),
+            ),
         ]);
       });
+
+  Widget _zbtn(IconData i, VoidCallback f) => Material(
+        color: const Color(0xCC22222C),
+        shape: const CircleBorder(),
+        child: InkWell(customBorder: const CircleBorder(), onTap: f, child: Padding(padding: const EdgeInsets.all(8), child: Icon(i, size: 20))),
+      );
 
   Widget _header(bool live) => Container(
         color: const Color(0xFF0B0B10),

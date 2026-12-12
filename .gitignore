@@ -16,3 +16,4 @@ mobile/.dart_tool/
 docs/app/*.apk
 .apkbuild.log
 release-apk/
+pair-qr.png
