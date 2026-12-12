@@ -35,12 +35,16 @@ class Session extends ChangeNotifier {
   final List<Map<String, dynamic>> _pendingIce = [];
   bool _remoteSet = false;
 
-  static const _ice = {
-    'iceServers': [
+  Map<String, dynamic> get _ice {
+    final servers = <Map<String, dynamic>>[
       {'urls': ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}
-    ],
-    'sdpSemantics': 'unified-plan',
-  };
+    ];
+    final t = pc.turn.split(',').map((e) => e.trim()).toList();
+    if (t.isNotEmpty && t[0].isNotEmpty) {
+      servers.add({'urls': [t[0]], 'username': t.length > 1 ? t[1] : '', 'credential': t.length > 2 ? t[2] : ''});
+    }
+    return {'iceServers': servers, 'sdpSemantics': 'unified-plan'};
+  }
 
   Future<void> start() async {
     await renderer.initialize();

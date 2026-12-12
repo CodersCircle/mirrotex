@@ -40,6 +40,7 @@ module.exports = function setupRemote({ dataDir, send }) {
     remove: ({ id }) => { host.removeDevice(id); return true; },
     control: ({ id, on }) => { host.setControl(id, on); return true; },
     enable: ({ on }) => { host.setEnabled(on); return true; },
+    turn: ({ v }) => { host.setTurn(v); return true; },
     relay: ({ url }) => { host.setRelay(url); return true; },
     signal: ({ sid, msg }) => host.send(sid, msg),
     sources,

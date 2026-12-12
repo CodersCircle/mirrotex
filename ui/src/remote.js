@@ -1,6 +1,8 @@
 // Mirrotex Remote — desktop side in the renderer: captures the PC screen and streams it to paired phones over WebRTC,
 // receives their touch / key events on a data channel and hands them to the main process for injection.
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const STUN = { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] };
+// TURN is entered as  turn:host:3478,user,password  (optional; needed on strict mobile networks)
+const iceFor = (turn) => { const [url, username, credential] = String(turn || '').split(',').map((x) => x.trim()); return url ? [STUN, { urls: [url], username, credential }] : [STUN]; };
 
 export function createRemote({ MX, icon, esc, toast, refresh }) {
   let status = null, pairing = null, countdown = null, srcs = [], screenIdx = 0, stream = null, streamIdx = -1;
@@ -23,7 +25,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
   async function startSession(sid, device) {
     endSession(sid);
     const st = await capture(screenIdx);
-    const pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' });
+    const pc = new RTCPeerConnection({ iceServers: iceFor(status && status.turn), bundlePolicy: 'max-bundle' });
     const s = { pc, name: device.name, kind: device.kind, ch: null, mv: null };
     sess.set(sid, s);
     for (const t of st.getTracks()) pc.addTrack(t, st);
@@ -101,6 +103,8 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
       ${st && st.devices.length ? st.devices.map(dev).join('') : '<p style="color:var(--muted);padding:2px 10px">No phones yet.</p>'}
       <div class="sec">Internet relay</div>
       <div class="field"><input id="rmRelay" value="${esc(st ? st.relay.url : '')}" spellcheck="false" placeholder="wss://your-relay.example.com"><button class="cta" data-act="rmrelay">${icon('tick', 16)}</button></div>
+      <div class="sec">TURN server (optional)</div>
+      <div class="field"><input id="rmTurn" value="${esc(st ? st.turn : '')}" spellcheck="false" placeholder="turn:your-vps:3478,user,password"><button class="cta" data-act="rmturn">${icon('tick', 16)}</button></div>
       <p style="color:var(--muted);font-size:11px">The relay only passes tiny signalling messages. Video and input go directly between PC and phone, encrypted. Run your own: <code>relay/server.js</code>.</p>
       ${navigator.platform.includes('Mac') ? '<p style="color:var(--muted);font-size:11px">macOS: allow Mirrotex under Privacy &amp; Security → Screen Recording and Accessibility.</p>' : ''}</div>`;
   }
@@ -113,6 +117,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     if (a === 'rmcopy') { const v = pairing && pairing.code; try { await navigator.clipboard.writeText(v); toast('Pairing link copied'); } catch (_) { const i = document.getElementById('rmCode'); i && i.select(); document.execCommand('copy'); toast('Pairing link copied'); } return; }
     if (a === 'rmdel') return run('remote.remove', { id: d.id });
     if (a === 'rmctl') return run('remote.control', { id: d.id, on: d.on === '1' });
+    if (a === 'rmturn') return run('remote.turn', { v: document.getElementById('rmTurn').value });
     if (a === 'rmrelay') return run('remote.relay', { url: document.getElementById('rmRelay').value });
   }
   // a freshly paired phone ends the pairing view
