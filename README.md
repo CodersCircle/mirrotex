@@ -48,6 +48,9 @@ Install the **Mirrotex Remote** app (Android APK / iOS, from [Releases](https://
 - **Wi-Fi and internet, automatically** — the phone tries your LAN first and falls back to the internet relay; it reconnects by itself.
 - **Private** — video and input go peer-to-peer over encrypted WebRTC; the relay only passes signed signalling messages. Run your own relay from [`relay/`](relay).
 - Per-phone **View only** switch, multi-monitor picker, runs from the tray when the window is closed.
+- **Clipboard and files both ways**, one-tap PC screenshot, **send an APK from your PC to the phone**, saved PC list with live Online/Offline status.
+- **Keep this PC awake** toggle and **Wake-on-LAN** (same network) so a sleeping PC can be woken from the phone.
+- **PC to PC screen sharing** — view and control another PC from the desktop app, with clipboard, file transfer and full-screen mode.
 
 ## Features
 

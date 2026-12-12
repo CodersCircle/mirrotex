@@ -2,7 +2,7 @@
   "name": "mirrotex",
   "displayName": "Mirrotex",
   "description": "Mirror, control, screenshot and record Android, iPhone and web/Flutter apps inside VS Code, Antigravity, Cursor and other VS Code-based IDEs.",
-  "version": "0.1.3",
+  "version": "0.2.1",
   "publisher": "mirrotex",
   "license": "MIT",
   "engines": {

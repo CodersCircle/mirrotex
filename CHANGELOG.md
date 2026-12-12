@@ -1,7 +1,11 @@
 # Changelog
 ## 0.2.1
-- Phone remote: internet relay over plain PHP hosting (HTTP long-poll), so mobile data / other networks work without a Node server.
-- Phone remote: keys panel below the screen (portrait) / beside it (landscape), TURN support.
+- Phone remote (Mirrotex Remote app): live PC screen with real mouse-style gestures (tap, double-tap, two-finger right click, hold-drag, pinch zoom), natural-speed trackpad, one-row key bar plus IDE shortcuts, hardware keyboard/mouse support, full-screen mode.
+- Phone remote: clipboard and file sharing both ways, send an APK from the PC to the phone, PC screenshot, saved PC list with live Online/Offline status.
+- Phone remote: internet relay over plain PHP hosting (HTTP long-poll) so mobile data and other networks work without a Node server; TURN support.
+- Phone remote: new portrait and landscape layouts (screen, 2-column keys, square trackpad, tools).
+- New: PC to PC screen sharing (view and control another PC, clipboard, file transfer, full screen).
+- New: keep-this-PC-awake toggle and Wake-on-LAN from the phone / PC (same network).
 - Website: light theme, phone-app download page with QR code.
 
 ## 0.1.4
