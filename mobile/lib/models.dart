@@ -19,7 +19,7 @@ class Pc {
 
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'secret': secret, 'lan': lan, 'relay': relay, 'turn': turn, 'last': last?.toIso8601String()};
   factory Pc.fromJson(Map<String, dynamic> j) => Pc(
-        id: j['id'], name: j['name'] ?? 'PC', secret: j['secret'], lan: List<String>.from(j['lan'] ?? const []), relay: j['relay'] ?? '', turn: j['turn'] ?? '',
+        id: j['id'], name: j['name'] ?? 'PC', secret: j['secret'], lan: List<String>.from(j['lan'] ?? const []), relay: fixRelay(j['relay'] ?? ''), turn: j['turn'] ?? '',
         last: j['last'] == null ? null : DateTime.tryParse(j['last']));
 
   /// mirrotex://pair?d=BASE64URL_JSON — shown as a QR (or copied link) by the desktop app.
@@ -32,7 +32,7 @@ class Pc {
         d += '=';
       }
       final j = jsonDecode(utf8.decode(base64Url.decode(d))) as Map<String, dynamic>;
-      return Pc(id: j['h'], name: j['n'] ?? 'PC', secret: j['s'], lan: List<String>.from(j['l'] ?? const []), relay: j['r'] ?? '', turn: j['t'] ?? '');
+      return Pc(id: j['h'], name: j['n'] ?? 'PC', secret: j['s'], lan: List<String>.from(j['l'] ?? const []), relay: fixRelay(j['r'] ?? ''), turn: j['t'] ?? '');
     } catch (_) {
       return null;
     }
@@ -67,3 +67,8 @@ String randomId([int n = 9]) {
   final r = Random.secure();
   return base64Url.encode(List.generate(n, (_) => r.nextInt(256))).replaceAll('=', '');
 }
+
+const kRelay = 'https://mirrotex.coderscircle.in/relay';
+
+/// Older pairings stored a WebSocket relay that no longer exists; use the hosted HTTP relay instead.
+String fixRelay(String r) => (r.isEmpty || r.contains('relay.mirrotex.coderscircle.in')) ? kRelay : r;

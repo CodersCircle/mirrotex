@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'models.dart';
 import 'remote_screen.dart';
 import 'scan_screen.dart';
@@ -39,12 +40,16 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   List<Pc> pcs = [];
+  String _ver = '';
   StreamSubscription? _links;
 
   @override
   void initState() {
     super.initState();
     _load();
+    PackageInfo.fromPlatform().then((i) {
+      if (mounted) setState(() => _ver = 'v${i.version} (${i.buildNumber})');
+    });
     final al = AppLinks();
     al.getInitialLink().then((u) => u == null ? null : _pair(u.toString()));
     _links = al.uriLinkStream.listen((u) => _pair(u.toString()));
@@ -105,6 +110,7 @@ class _HomeState extends State<Home> {
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           title: const Row(children: [Icon(Icons.desktop_windows_rounded, color: kPrimary), SizedBox(width: 10), Text('Mirrotex Remote', style: TextStyle(fontWeight: FontWeight.w700))]),
+          bottom: _ver.isEmpty ? null : PreferredSize(preferredSize: const Size.fromHeight(18), child: Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(_ver, style: const TextStyle(fontSize: 11, color: Colors.white38)))),
           actions: [IconButton(tooltip: 'Paste pairing link', onPressed: _paste, icon: const Icon(Icons.link_rounded))],
         ),
         body: pcs.isEmpty
