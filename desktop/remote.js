@@ -22,12 +22,21 @@ module.exports = function setupRemote({ dataDir, send }) {
   });
 
   // keep the PC (and screen) awake so the phone can always connect
-  let blocker = null;
+  // (display-sleep blocker also blocks system sleep; app-suspension is a second guard so Wi-Fi/mobile-data
+  // links aren't dropped by idle power saving)
+  let blockers = [];
   const applyAwake = () => {
     const want = !!host.cfg.keepAwake;
-    if (want && blocker == null) blocker = powerSaveBlocker.start('prevent-display-sleep');
-    if (!want && blocker != null) { powerSaveBlocker.stop(blocker); blocker = null; }
+    if (want && !blockers.length) blockers = [powerSaveBlocker.start('prevent-display-sleep'), powerSaveBlocker.start('prevent-app-suspension')];
+    if (!want && blockers.length) { blockers.forEach((b) => { try { powerSaveBlocker.stop(b); } catch (_) {} }); blockers = []; }
   };
+  // after a sleep/resume or a network change, reconnect the relay at once
+  try {
+    const { powerMonitor } = require('electron');
+    const rejoin = () => { if (host.cfg.enabled) setTimeout(() => { try { host.stop(); host.start(); } catch (_) {} }, 3000); };
+    powerMonitor.on('resume', rejoin);
+    powerMonitor.on('unlock-screen', () => {});
+  } catch (_) {}
   // this PC as a viewer of another PC
   const client = new RemoteClient({ dataDir: dataDir || path.join(os.homedir(), '.mirrotex') });
   client.on('signal', (p) => send('client:signal', p));

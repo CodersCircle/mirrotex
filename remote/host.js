@@ -46,7 +46,7 @@ class RemoteHost extends EventEmitter {
     super();
     this.file = path.join(dataDir, 'remote.json');
     this.name = name || os.hostname();
-    this.cfg = Object.assign({ hostId: rand(8), relay: DEFAULT_RELAY, turn: '', enabled: true, keepAwake: false, devices: [] }, this._read());
+    this.cfg = Object.assign({ hostId: rand(8), relay: DEFAULT_RELAY, turn: '', enabled: true, keepAwake: true, devices: [] }, this._read());
     this.sessions = new Map();           // sid -> { sid, dev, kind, ws, name }
     this.relayConns = new Map();         // room -> { ws, state, timer, tries }
     this.lan = { port: 0, server: null, error: '' };
