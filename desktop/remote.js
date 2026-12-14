@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const QRCode = require('qrcode');
 const { RemoteHost } = require('../remote/host');
+const clip = require('./clipboard');
 const { Injector } = require('../remote/input');
 const { RemoteClient } = require('../remote/client');
 
@@ -13,7 +14,7 @@ module.exports = function setupRemote({ dataDir, send }) {
   const host = new RemoteHost({ dataDir: dataDir || path.join(os.homedir(), '.mirrotex'), name: os.hostname() });
   const displays = () => screen.getAllDisplays();
   const injector = new Injector({
-    copyText: (t) => clipboard.writeText(t),
+    copyText: (t) => clip.writeText(t),
     pointFor(idx, nx, ny) {
       const ds = displays(); const d = ds[idx] || screen.getPrimaryDisplay(); const b = d.bounds;
       const dip = { x: b.x + Math.min(0.9999, Math.max(0, nx)) * b.width, y: b.y + Math.min(0.9999, Math.max(0, ny)) * b.height };
@@ -64,13 +65,13 @@ module.exports = function setupRemote({ dataDir, send }) {
     remove: ({ id }) => { host.removeDevice(id); return true; },
     control: ({ id, on }) => { host.setControl(id, on); return true; },
     enable: ({ on }) => { host.setEnabled(on); return true; },
-    awake: ({ on }) => { host.setKeepAwake(on); return true; },
+    awake: ({ on, sid }) => { if (sid && !host.canControl(sid)) return false; host.setKeepAwake(on); return true; },
     turn: ({ v }) => { host.setTurn(v); return true; },
     relay: ({ url }) => { host.setRelay(url); return true; },
     signal: ({ sid, msg }) => host.send(sid, msg),
     sources,
     input: ({ sid, ev }) => { if (!host.canControl(sid)) return false; if (!injector.available) return false; injector.handle(ev); return true; },
-    clip: ({ sid }) => (host.canControl(sid) ? clipboard.readText().slice(0, 200000) : ''),
+    clip: async ({ sid }) => (host.canControl(sid) ? (await clip.readText()).slice(0, 200000) : ''),
     // a file pushed from the phone: saved to Downloads/Mirrotex
     saveFile: ({ sid, name, bytes }) => {
       if (!host.canControl(sid)) throw new Error('This phone is view-only');

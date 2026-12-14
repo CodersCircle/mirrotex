@@ -1,4 +1,10 @@
 # Changelog
+## 0.3.0
+- New: floating Quick Notes bubble (always on top, drag anywhere, hover for the menu): handwritten notes, text, arrows, boxes, highlighter, and drawing on top of images and screenshots. Area and full-screen screenshots go straight into a note and onto the clipboard. Shortcuts: Ctrl+Alt+N new note, Ctrl+Alt+A area screenshot, Ctrl+Alt+B show/hide the bubble.
+- Fix: screenshots were not reaching the clipboard (the clipboard API changed in Electron 45). The phone clipboard read had the same problem.
+- Phone app: "Keep PC awake" button (works over mobile data through the relay). Keep-awake is on by default and the relay reconnects after the PC wakes.
+- Website and apps now show version numbers.
+
 ## 0.2.1
 - Phone remote (Mirrotex Remote app): live PC screen with real mouse-style gestures (tap, double-tap, two-finger right click, hold-drag, pinch zoom), natural-speed trackpad, one-row key bar plus IDE shortcuts, hardware keyboard/mouse support, full-screen mode.
 - Phone remote: clipboard and file sharing both ways, send an APK from the PC to the phone, PC screenshot, saved PC list with live Online/Offline status.

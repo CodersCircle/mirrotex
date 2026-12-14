@@ -1,6 +1,6 @@
 # Mirrotex — status and Mac build handoff
 
-Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.2.2`). Everything is committed and pushed.
+Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.3.0`). Everything is committed and pushed.
 Website: https://mirrotex.coderscircle.in (Hostinger; the phone APK is served from `/app/`, desktop/plugin links point at GitHub Releases `latest`).
 
 ## What exists
@@ -29,6 +29,11 @@ Features done: phone remote (screen + trackpad + keyboard, clipboard and files b
    - Retina scaling: `pointFor()` in `desktop/remote.js` uses DIP coordinates (Windows converts with `dipToScreenPoint`). On macOS the cursor should land at the right spot at 2x scale.
 4. Fix what fails, commit, bump the version in `package.json` and `vscode/package.json`, tag `vX.Y.Z` and push. The tag triggers `.github/workflows/release.yml`: desktop (windows + macos), vsix, android, ios.
 5. Do not commit `pair-qr.png` (it contains a pairing secret; it is gitignored), tokens or passwords.
+
+## New in 0.3.0 — check on macOS too
+- Floating Quick Notes bubble (`desktop/float.js`, pages in `desktop/float/`): transparent always-on-top window, area / full screenshots, note editor. On macOS verify: the bubble stays above full-screen apps (may need `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })`), Screen Recording permission for the screenshots, global shortcuts (Cmd+Alt+N / Cmd+Alt+A / Cmd+Alt+B) and that the clipboard image pastes (`desktop/clipboard.js` uses the Electron 45 async ClipboardItem API).
+- Phone app has a "Keep PC awake" button (`awake` message on the control channel).
+- Website and apps show version numbers; run `node scripts/stamp-site.js` after each release and upload `docs/`.
 
 ## Notes
 

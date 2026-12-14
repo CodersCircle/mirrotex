@@ -1,0 +1,378 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Mirrotex Notes</title>
+<style>
+  :root{--primary:#7B45F6;--bg:#0f0f16;--panel:#16161f;--tile:#232331;--line:rgba(255,255,255,.09);--text:#ececf4;--muted:#8c8ca3}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+  button,select,input{font:inherit;color:inherit}
+  button{background:none;border:0;cursor:pointer}
+  #app{display:flex;flex-direction:column;height:100vh}
+  .bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .grp{display:flex;align-items:center;gap:3px;padding-right:8px;border-right:1px solid var(--line)}
+  .grp:last-child{border:0}
+  .b{display:flex;align-items:center;gap:5px;height:32px;padding:0 10px;border-radius:9px;color:#d8d8e8;white-space:nowrap}
+  .b:hover{background:var(--tile)}
+  .b.on{background:var(--primary);color:#fff}
+  .b svg{width:17px;height:17px;flex:none}
+  .b.ic{padding:0 8px}
+  .sw{width:22px;height:22px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+  .sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--primary)}
+  input[type=color]{width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}
+  input[type=range]{width:90px;accent-color:var(--primary)}
+  #title{background:var(--tile);border:1px solid var(--line);border-radius:9px;height:32px;padding:0 10px;width:190px;outline:none}
+  #title:focus{border-color:var(--primary)}
+  select{background:var(--tile);border:1px solid var(--line);border-radius:9px;height:32px;padding:0 6px}
+  #main{flex:1;min-height:0;display:flex}
+  #drawer{width:250px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:8px;display:none}
+  #drawer.open{display:block}
+  .nt{display:flex;gap:9px;align-items:center;padding:6px;border-radius:10px;cursor:pointer;position:relative}
+  .nt:hover,.nt.cur{background:var(--tile)}
+  .nt img{width:64px;height:46px;object-fit:cover;border-radius:6px;background:#fff;flex:none}
+  .nt b{display:block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .nt small{color:var(--muted)}
+  .nt .x{position:absolute;right:4px;top:4px;color:var(--muted);display:none;width:20px;height:20px;border-radius:6px}
+  .nt:hover .x{display:block}.nt .x:hover{background:#ff4d5e;color:#fff}
+  #empty{color:var(--muted);padding:14px;text-align:center}
+  #wrap{flex:1;min-width:0;overflow:auto;position:relative;background:#1a1a24;display:flex}
+  #stage{margin:auto;padding:22px;position:relative}
+  #cv{display:block;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
+  #ta{position:absolute;display:none;background:rgba(255,255,255,.85);border:1px dashed #7B45F6;outline:none;resize:both;min-width:80px;min-height:30px;font-family:"Segoe UI",sans-serif;padding:2px 4px;color:#000;z-index:3;overflow:hidden}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#232331;border:1px solid var(--line);padding:8px 16px;border-radius:20px;opacity:0;transition:.25s;pointer-events:none}
+  #toast.show{opacity:1}
+  #hint{position:fixed;right:14px;bottom:12px;color:var(--muted);font-size:11.5px;pointer-events:none}
+</style></head>
+<body><div id="app">
+  <div class="bar">
+    <div class="grp"><button class="b ic" id="bDrawer" title="My notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <input id="title" placeholder="Note title"></div>
+    <div class="grp" id="tools"></div>
+    <div class="grp" id="colors"></div>
+    <div class="grp"><input type="range" id="size" min="1" max="40" value="4" title="Size"><span id="sizeV" style="width:24px;color:var(--muted)">4</span></div>
+    <div class="grp">
+      <button class="b ic" id="bUndo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+      <button class="b ic" id="bRedo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    </div>
+    <div class="grp">
+      <select id="paper" title="Paper"><option value="white">White</option><option value="cream">Cream</option><option value="grid">Grid</option><option value="dark">Dark</option></select>
+      <button class="b" id="bTall" title="Make the page taller">+ Page</button>
+    </div>
+    <div class="grp">
+      <button class="b" id="bImg" title="Add an image from a file (or paste / drop)">+ Image</button>
+      <button class="b" id="bArea" title="Screenshot an area into this note">+ Area shot</button>
+      <button class="b" id="bFull" title="Screenshot the whole screen into this note">+ Full shot</button>
+    </div>
+    <div class="grp">
+      <button class="b" id="bCopy" title="Copy the note as an image (Ctrl+C)">Copy</button>
+      <button class="b" id="bSave" title="Save as PNG (Ctrl+S)">Save PNG</button>
+      <button class="b" id="bPin" title="Keep this window on top">Pin</button>
+      <button class="b" id="bNew" title="New note">New</button>
+    </div>
+  </div>
+  <div id="main">
+    <div id="drawer"></div>
+    <div id="wrap"><div id="stage"><canvas id="cv"></canvas><textarea id="ta"></textarea></div></div>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="hint">Paste an image with Ctrl+V · drop files here · Del removes the selected item (Move tool)</div>
+<input type="file" id="file" accept="image/*" hidden multiple>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), ta = $('ta');
+const PAPER = { white: '#ffffff', cream: '#fff6dc', grid: '#ffffff', dark: '#16161f' };
+const COLORS = ['#111111', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#ffffff'];
+const TOOLS = [
+  ['pen', 'Pen (P)', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'],
+  ['hl', 'Highlighter (H)', '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'],
+  ['eraser', 'Eraser (E) — removes whole strokes', '<path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.3 5.3a1 1 0 0 1 0 1.4L11 21"/><path d="M22 21H7"/>'],
+  ['text', 'Text (T)', '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'],
+  ['arrow', 'Arrow (A)', '<path d="M5 19 19 5M9 5h10v10"/>'],
+  ['rect', 'Box (R)', '<rect x="4" y="5" width="16" height="14" rx="1"/>'],
+  ['move', 'Move / select (V)', '<path d="m5 3 14 8-6 2-2 6Z"/>'],
+];
+let S = blank();
+let tool = 'pen', color = '#111111', size = 4, sel = -1, hist = [], redo = [], saveT = null, pinned = false, curId = null;
+const imgCache = {};
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function blank() { return { id: uid(), title: '', w: 1280, h: 800, paper: 'white', objs: [], imgs: {} }; }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800); }
+const icon = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+
+/* ------------------------------------------------------------ toolbar */
+$('tools').innerHTML = TOOLS.map(([k, t, p]) => `<button class="b ic" data-tool="${k}" title="${t}">${icon(p)}</button>`).join('');
+$('colors').innerHTML = COLORS.map((c) => `<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('') + '<input type="color" id="cust" value="#111111" title="Custom colour">';
+function paintBar() {
+  document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
+  document.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', b.dataset.c.toLowerCase() === color.toLowerCase()));
+  cv.style.cursor = tool === 'move' ? 'default' : tool === 'text' ? 'text' : tool === 'eraser' ? 'cell' : 'crosshair';
+  $('bPin').classList.toggle('on', pinned);
+  $('bUndo').style.opacity = hist.length ? 1 : .35; $('bRedo').style.opacity = redo.length ? 1 : .35;
+}
+function setTool(t) { commitText(); tool = t; if (t !== 'move') sel = -1; paintBar(); draw(); }
+$('tools').onclick = (e) => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); };
+$('colors').onclick = (e) => { const b = e.target.closest('.sw'); if (b) setColor(b.dataset.c); };
+$('cust').oninput = (e) => setColor(e.target.value);
+function setColor(c) {
+  color = c; paintBar();
+  if (sel >= 0 && S.objs[sel] && S.objs[sel].c) { snap(); S.objs[sel].c = c; draw(); dirty(); }
+}
+$('size').oninput = (e) => { size = +e.target.value; $('sizeV').textContent = size; };
+$('paper').onchange = (e) => { snap(); S.paper = e.target.value; draw(); dirty(); };
+$('bTall').onclick = () => { snap(); S.h += 600; fit(); draw(); dirty(); wrapScrollEnd(); };
+$('title').oninput = (e) => { S.title = e.target.value; dirty(); };
+$('bDrawer').onclick = () => { $('drawer').classList.toggle('open'); if ($('drawer').classList.contains('open')) refreshList(); fit(); };
+$('bPin').onclick = async () => { pinned = !pinned; await FL.invoke('pin', { on: pinned }); paintBar(); toast(pinned ? 'Window stays on top' : 'Pin removed'); };
+$('bNew').onclick = () => newNote();
+$('bUndo').onclick = undo; $('bRedo').onclick = doRedo;
+$('bImg').onclick = () => $('file').click();
+$('file').onchange = async (e) => { for (const f of e.target.files) await addImageFile(f); e.target.value = ''; };
+$('bArea').onclick = () => FL.invoke('snip', { mode: 'area' });
+$('bFull').onclick = () => FL.invoke('snip', { mode: 'full' });
+$('bCopy').onclick = copyImage; $('bSave').onclick = saveAs;
+function wrapScrollEnd() { const w = $('wrap'); w.scrollTop = w.scrollHeight; }
+
+/* ------------------------------------------------------------ geometry / hit tests */
+const sd = (px, py, x1, y1, x2, y2) => { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy; let t = l ? ((px - x1) * dx + (py - y1) * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)); };
+function textBox(o) {
+  ctx.save(); ctx.font = `${o.size}px "Segoe UI",sans-serif`;
+  const lines = String(o.s).split('\n'); let w = 0; for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
+  ctx.restore(); return { x: o.x, y: o.y, w, h: lines.length * o.size * 1.25 };
+}
+function bbox(o) {
+  if (o.t === 'img') return { x: o.x, y: o.y, w: o.w, h: o.h };
+  if (o.t === 'rect') return { x: o.x, y: o.y, w: o.w, h: o.h };
+  if (o.t === 'text') return textBox(o);
+  if (o.t === 'arrow') return { x: Math.min(o.x1, o.x2), y: Math.min(o.y1, o.y2), w: Math.abs(o.x2 - o.x1), h: Math.abs(o.y2 - o.y1) };
+  const xs = o.pts.map((p) => p[0]), ys = o.pts.map((p) => p[1]); const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+function hit(o, x, y, pad) {
+  if (o.t === 'img') return x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h;
+  if (o.t === 'text') { const b = textBox(o); return x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad; }
+  if (o.t === 'rect') { const r = o; const e = Math.min(sd(x, y, r.x, r.y, r.x + r.w, r.y), sd(x, y, r.x + r.w, r.y, r.x + r.w, r.y + r.h), sd(x, y, r.x + r.w, r.y + r.h, r.x, r.y + r.h), sd(x, y, r.x, r.y + r.h, r.x, r.y)); return e <= pad + o.sw / 2; }
+  if (o.t === 'arrow') return sd(x, y, o.x1, o.y1, o.x2, o.y2) <= pad + o.sw / 2;
+  const w = (o.t === 'path' ? o.sw : 4) / 2 + pad;
+  if (o.pts.length === 1) return Math.hypot(x - o.pts[0][0], y - o.pts[0][1]) <= w;
+  for (let i = 1; i < o.pts.length; i++) if (sd(x, y, o.pts[i - 1][0], o.pts[i - 1][1], o.pts[i][0], o.pts[i][1]) <= w) return true;
+  return false;
+}
+function translate(o, dx, dy) {
+  if (o.t === 'path') o.pts = o.pts.map((p) => [p[0] + dx, p[1] + dy]);
+  else if (o.t === 'arrow') { o.x1 += dx; o.y1 += dy; o.x2 += dx; o.y2 += dy; } else { o.x += dx; o.y += dy; }
+}
+
+/* ------------------------------------------------------------ rendering */
+function paper(c) {
+  c.fillStyle = PAPER[S.paper] || '#fff'; c.fillRect(0, 0, S.w, S.h);
+  if (S.paper === 'grid') {
+    c.strokeStyle = 'rgba(80,100,160,.22)'; c.lineWidth = 1; c.beginPath();
+    for (let x = 0; x <= S.w; x += 32) { c.moveTo(x + .5, 0); c.lineTo(x + .5, S.h); }
+    for (let y = 0; y <= S.h; y += 32) { c.moveTo(0, y + .5); c.lineTo(S.w, y + .5); }
+    c.stroke();
+  }
+}
+function getImg(id) {
+  if (imgCache[id]) return imgCache[id];
+  const im = new Image(); im.onload = () => draw(); im.src = S.imgs[id]; imgCache[id] = im; return im;
+}
+function drawObj(c, o) {
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  if (o.t === 'img') { const im = getImg(o.id); if (im.complete && im.naturalWidth) c.drawImage(im, o.x, o.y, o.w, o.h); }
+  else if (o.t === 'path') {
+    c.strokeStyle = o.c; c.fillStyle = o.c; c.globalAlpha = o.a || 1; c.lineWidth = o.sw;
+    const p = o.pts;
+    if (p.length === 1) { c.beginPath(); c.arc(p[0][0], p[0][1], o.sw / 2, 0, 7); c.fill(); }
+    else {
+      c.beginPath(); c.moveTo(p[0][0], p[0][1]);
+      for (let i = 1; i < p.length - 1; i++) { const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2; c.quadraticCurveTo(p[i][0], p[i][1], mx, my); }
+      c.lineTo(p[p.length - 1][0], p[p.length - 1][1]); c.stroke();
+    }
+  } else if (o.t === 'rect') { c.strokeStyle = o.c; c.lineWidth = o.sw; c.strokeRect(o.x, o.y, o.w, o.h); }
+  else if (o.t === 'arrow') {
+    c.strokeStyle = o.c; c.fillStyle = o.c; c.lineWidth = o.sw;
+    c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke();
+    const a = Math.atan2(o.y2 - o.y1, o.x2 - o.x1), h = Math.max(12, o.sw * 4);
+    c.beginPath(); c.moveTo(o.x2, o.y2); c.lineTo(o.x2 - h * Math.cos(a - .45), o.y2 - h * Math.sin(a - .45)); c.lineTo(o.x2 - h * Math.cos(a + .45), o.y2 - h * Math.sin(a + .45)); c.closePath(); c.fill();
+  } else if (o.t === 'text') {
+    c.fillStyle = o.c; c.font = `${o.size}px "Segoe UI",sans-serif`; c.textBaseline = 'top';
+    String(o.s).split('\n').forEach((l, i) => c.fillText(l, o.x, o.y + i * o.size * 1.25));
+  }
+  c.restore();
+}
+let live = null; // object being drawn right now
+function render(c, withUi) {
+  paper(c); for (const o of S.objs) drawObj(c, o); if (live) drawObj(c, live);
+  if (withUi && sel >= 0 && S.objs[sel]) {
+    const b = bbox(S.objs[sel]); c.save(); c.strokeStyle = '#7B45F6'; c.setLineDash([6, 4]); c.lineWidth = 2; c.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8); c.restore();
+  }
+}
+function draw() { if (cv.width !== S.w || cv.height !== S.h) { cv.width = S.w; cv.height = S.h; } render(ctx, true); paintBar(); }
+let zoom = 1;
+function fit() {
+  const w = $('wrap'); const aw = w.clientWidth - 48, ah = w.clientHeight - 48;
+  zoom = Math.min(1, aw / S.w); if (S.h * zoom < ah && S.w * zoom < aw) zoom = Math.min(1, aw / S.w, ah / S.h) || 1;
+  zoom = Math.max(.1, zoom);
+  cv.style.width = S.w * zoom + 'px'; cv.style.height = S.h * zoom + 'px';
+}
+window.addEventListener('resize', () => { fit(); });
+
+/* ------------------------------------------------------------ history + autosave */
+const clone = () => JSON.stringify({ objs: S.objs, w: S.w, h: S.h, paper: S.paper });
+function snap() { hist.push(clone()); if (hist.length > 100) hist.shift(); redo = []; }
+function restore(j) { const s = JSON.parse(j); S.objs = s.objs; S.w = s.w; S.h = s.h; S.paper = s.paper; $('paper').value = S.paper; sel = -1; fit(); draw(); dirty(); }
+function undo() { commitText(); if (!hist.length) return; redo.push(clone()); restore(hist.pop()); }
+function doRedo() { commitText(); if (!redo.length) return; hist.push(clone()); restore(redo.pop()); }
+function dirty() { clearTimeout(saveT); saveT = setTimeout(persist, 1200); paintBar(); }
+async function persist() {
+  clearTimeout(saveT);
+  if (!S.objs.length) return;
+  const png = flat();
+  await FL.invoke('note-save', { id: S.id, title: S.title || guessTitle(), json: JSON.stringify(S), png });
+  if ($('drawer').classList.contains('open')) refreshList();
+}
+function guessTitle() { const t = S.objs.find((o) => o.t === 'text'); return t ? String(t.s).split('\n')[0].slice(0, 40) : (S.objs.some((o) => o.t === 'img') ? 'Screenshot note' : 'Handwritten note'); }
+function flat() { const c = document.createElement('canvas'); c.width = S.w; c.height = S.h; render(c.getContext('2d'), false); return c.toDataURL('image/png'); }
+
+/* ------------------------------------------------------------ pointer input */
+const pos = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * S.w / r.width, (e.clientY - r.top) * S.h / r.height]; };
+let drawing = null;
+cv.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  commitText();
+  const [x, y] = pos(e); cv.setPointerCapture(e.pointerId);
+  if (tool === 'pen' || tool === 'hl') {
+    snap(); const hl = tool === 'hl';
+    live = { t: 'path', c: color, sw: hl ? size * 3 : size, a: hl ? .35 : 1, pts: [[x, y]] }; drawing = { kind: 'path' };
+  } else if (tool === 'arrow') { snap(); live = { t: 'arrow', c: color, sw: size, x1: x, y1: y, x2: x, y2: y }; drawing = { kind: 'shape' }; }
+  else if (tool === 'rect') { snap(); live = { t: 'rect', c: color, sw: size, x, y, w: 0, h: 0, ox: x, oy: y }; drawing = { kind: 'shape' }; }
+  else if (tool === 'eraser') { snap(); drawing = { kind: 'erase' }; erase(x, y); }
+  else if (tool === 'text') { openText(x, y, null); drawing = null; }
+  else if (tool === 'move') {
+    sel = -1; for (let i = S.objs.length - 1; i >= 0; i--) if (hit(S.objs[i], x, y, 6)) { sel = i; break; }
+    if (sel >= 0) { snap(); drawing = { kind: 'move', lx: x, ly: y }; }
+    draw();
+  }
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!drawing) return; const [x, y] = pos(e);
+  if (drawing.kind === 'path') {
+    const p = live.pts[live.pts.length - 1];
+    if (Math.hypot(x - p[0], y - p[1]) >= 1.2) {
+      if (e.pointerType === 'pen' && e.pressure) live.sw = Math.max(1, size * (tool === 'hl' ? 3 : 1) * (.4 + e.pressure * 1.2));
+      live.pts.push([x, y]);
+    }
+  } else if (drawing.kind === 'shape') {
+    if (live.t === 'arrow') { live.x2 = x; live.y2 = y; } else { live.x = Math.min(live.ox, x); live.y = Math.min(live.oy, y); live.w = Math.abs(x - live.ox); live.h = Math.abs(y - live.oy); }
+  } else if (drawing.kind === 'erase') erase(x, y);
+  else if (drawing.kind === 'move') { translate(S.objs[sel], x - drawing.lx, y - drawing.ly); drawing.lx = x; drawing.ly = y; }
+  draw();
+});
+function endDraw(e) {
+  if (!drawing) return;
+  if (live) { if (!(live.t === 'rect' && live.w < 2 && live.h < 2) && !(live.t === 'arrow' && Math.hypot(live.x2 - live.x1, live.y2 - live.y1) < 3)) { delete live.ox; delete live.oy; S.objs.push(live); } else hist.pop(); live = null; }
+  drawing = null; draw(); dirty();
+}
+cv.addEventListener('pointerup', endDraw); cv.addEventListener('pointercancel', endDraw);
+function erase(x, y) {
+  const pad = Math.max(8, size * 1.5);
+  for (let i = S.objs.length - 1; i >= 0; i--) if (S.objs[i].t !== 'img' && hit(S.objs[i], x, y, pad)) { S.objs.splice(i, 1); sel = -1; }
+}
+cv.addEventListener('dblclick', (e) => {
+  if (tool !== 'move') return; const [x, y] = pos(e);
+  for (let i = S.objs.length - 1; i >= 0; i--) if (S.objs[i].t === 'text' && hit(S.objs[i], x, y, 6)) { openText(S.objs[i].x, S.objs[i].y, i); break; }
+});
+
+/* ------------------------------------------------------------ text */
+let editing = null; // {x,y,idx}
+function openText(x, y, idx) {
+  const o = idx != null ? S.objs[idx] : null; const fs = o ? o.size : Math.max(16, size * 4 + 8);
+  editing = { x, y, idx, size: fs, c: o ? o.c : color };
+  const r = cv.getBoundingClientRect(), st = $('stage').getBoundingClientRect();
+  Object.assign(ta.style, { display: 'block', left: (r.left - st.left + x * zoom) + 'px', top: (r.top - st.top + y * zoom) + 'px', fontSize: fs * zoom + 'px', color: o ? o.c : color, width: '240px', height: Math.max(32, fs * 1.4 * zoom) + 'px' });
+  ta.value = o ? o.s : ''; setTimeout(() => ta.focus(), 0);
+}
+function commitText() {
+  if (!editing) return; const e = editing; editing = null; ta.style.display = 'none';
+  const s = ta.value.replace(/\s+$/, '');
+  if (e.idx != null) { if (!s) { snap(); S.objs.splice(e.idx, 1); } else if (S.objs[e.idx].s !== s) { snap(); S.objs[e.idx].s = s; } }
+  else if (s) { snap(); S.objs.push({ t: 'text', c: e.c, size: e.size, x: e.x, y: e.y, s }); }
+  ta.value = ''; draw(); dirty();
+}
+ta.addEventListener('blur', () => commitText());
+ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); commitText(); } e.stopPropagation(); });
+
+/* ------------------------------------------------------------ images */
+function loadImg(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; }); }
+async function addImageURL(url) {
+  const im = await loadImg(url); const id = uid(); let w = im.naturalWidth, h = im.naturalHeight;
+  commitText(); snap();
+  if (!S.objs.length && !Object.keys(S.imgs).length) {   // first image defines the page
+    const k = Math.min(1, 2600 / w, 2600 / h); w = Math.round(w * k); h = Math.round(h * k); S.w = Math.max(w, 320); S.h = Math.max(h, 200);
+    S.imgs[id] = url; imgCache[id] = im; S.objs.push({ t: 'img', id, x: 0, y: 0, w, h });
+  } else {
+    const k = Math.min(1, (S.w * .9) / w, (S.h * .9) / h); w = Math.round(w * k); h = Math.round(h * k);
+    S.imgs[id] = url; imgCache[id] = im; S.objs.push({ t: 'img', id, x: Math.round((S.w - w) / 2), y: Math.round(Math.min(40, (S.h - h) / 2)), w, h });
+  }
+  sel = (tool === 'move') ? S.objs.length - 1 : -1; fit(); draw(); dirty();
+}
+function addImageFile(f) { return new Promise((res) => { const r = new FileReader(); r.onload = async () => { try { await addImageURL(r.result); } catch (_) { toast('Could not read that image'); } res(); }; r.readAsDataURL(f); }); }
+window.addEventListener('paste', async (e) => {
+  if (e.target === ta || e.target === $('title')) return;
+  const items = [...(e.clipboardData ? e.clipboardData.items : [])].filter((i) => i.type.startsWith('image/'));
+  if (!items.length) return; e.preventDefault(); for (const it of items) await addImageFile(it.getAsFile()); toast('Image pasted');
+});
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', async (e) => { e.preventDefault(); for (const f of e.dataTransfer.files) if (f.type.startsWith('image/')) await addImageFile(f); });
+
+/* ------------------------------------------------------------ actions */
+async function copyImage() { commitText(); try { await FL.invoke('copy-png', { png: flat() }); toast('Copied — paste it anywhere'); } catch (e) { toast('Copy failed: ' + (e.message || e)); } }
+async function saveAs() { commitText(); const p = await FL.invoke('save-as', { png: flat(), name: (S.title || 'note').replace(/[^\w\- ]+/g, '').trim() || 'note' }); if (p) toast('Saved ' + p); }
+async function newNote(payload) {
+  commitText(); await persist();
+  S = blank(); hist = []; redo = []; sel = -1; live = null; for (const k in imgCache) delete imgCache[k];
+  $('title').value = ''; $('paper').value = 'white'; fit(); draw();
+}
+async function openById(id) {
+  await persist(); const j = await FL.invoke('note-load', { id }); if (!j) return toast('Note not found');
+  S = JSON.parse(j); for (const k in imgCache) delete imgCache[k];
+  hist = []; redo = []; sel = -1; $('title').value = S.title || ''; $('paper').value = S.paper || 'white'; fit(); draw(); refreshList();
+}
+async function refreshList() {
+  const L = await FL.invoke('notes-list');
+  const el = $('drawer');
+  if (!L.length) { el.innerHTML = '<div id="empty">No saved notes yet.<br>Draw something — it saves automatically.</div>'; return; }
+  el.innerHTML = L.map((n) => `<div class="nt${n.id === S.id ? ' cur' : ''}" data-id="${n.id}">${n.thumb ? `<img src="${n.thumb}">` : '<img>'}<span><b>${esc(n.title || 'Untitled')}</b><small>${new Date(n.updated).toLocaleString()}</small></span><button class="x" data-del="${n.id}" title="Delete">✕</button></div>`).join('');
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+$('drawer').onclick = async (e) => {
+  const d = e.target.closest('[data-del]');
+  if (d) { e.stopPropagation(); if (confirm('Delete this note?')) { await FL.invoke('note-del', { id: d.dataset.del }); if (d.dataset.del === S.id) { S = blank(); hist = []; $('title').value = ''; draw(); } refreshList(); } return; }
+  const n = e.target.closest('.nt'); if (n) openById(n.dataset.id);
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.target === ta || e.target === $('title')) return;
+  const k = e.key.toLowerCase(), m = e.ctrlKey || e.metaKey;
+  if (m && k === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : undo(); }
+  else if (m && k === 'y') { e.preventDefault(); doRedo(); }
+  else if (m && k === 's') { e.preventDefault(); saveAs(); }
+  else if (m && k === 'c') { e.preventDefault(); copyImage(); }
+  else if (!m && (k === 'delete' || k === 'backspace') && sel >= 0) { snap(); S.objs.splice(sel, 1); sel = -1; draw(); dirty(); }
+  else if (!m && { p: 'pen', h: 'hl', e: 'eraser', t: 'text', a: 'arrow', r: 'rect', v: 'move' }[k]) { e.preventDefault(); setTool({ p: 'pen', h: 'hl', e: 'eraser', t: 'text', a: 'arrow', r: 'rect', v: 'move' }[k]); }
+});
+
+/* ------------------------------------------------------------ main-process events */
+async function handle(p) {
+  p = p || {};
+  if (p.image) { await newNote(); await addImageURL(p.image); toast(p.copied ? 'Screenshot copied to clipboard and added to a new note' : 'Image added'); }
+  else if (p.id) await openById(p.id);
+  else if (p.list) { $('drawer').classList.add('open'); refreshList(); fit(); }
+  else await newNote();
+}
+FL.on('open', handle);
+FL.on('add-image', async (p) => { await addImageURL(p.url); toast('Screenshot added to the note' + (p.copied ? ' and copied' : '')); });
+window.addEventListener('beforeunload', () => { try { commitText(); persist(); } catch (_) {} });
+(async () => { fit(); draw(); const p = await FL.invoke('init'); if (p && (p.image || p.id || p.list)) await handle(p); paintBar(); })();
+</script></body></html>

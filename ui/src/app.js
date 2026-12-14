@@ -35,6 +35,7 @@ document.body.innerHTML = `
     <button class="tbtn" id="bLong" title="Long scrolling screenshot">${icon('scroll', 20)}<span>Long</span></button>
     <button class="tbtn rec" id="bRec" title="Record screen">${icon('video', 20)}<span>Record</span></button>
     <button class="tbtn" id="bClip" title="Clipboard history">${icon('clipboard', 20)}<span>Clips</span><i class="badge" id="clipCount" hidden></i></button>
+    <button class="tbtn" id="bNotes" title="Floating notes + screenshots (Ctrl+Alt+N)" hidden>${icon('palette', 20)}<span>Notes</span></button>
     <div class="devtag" id="devTag"><span id="subtitle">No device</span><button id="bCopyId" title="Copy device ID" hidden>${icon('copy', 14)}</button></div>
   </header>
   <main id="stage">
@@ -619,7 +620,7 @@ function settingsHtml() {
     ${tog('skin', 'phone', 'Show Device Skin')}
     ${rowv('bg', 'palette', 'Change Background Gradient', (BG[c.bg] || BG[0])[0], `<div class="opts">${BG.map((b, i) => `<button class="swatch${i === c.bg ? ' on' : ''}" data-act="set" data-k="bg" data-v="${i}" style="background:linear-gradient(135deg,${b[1]},${b[2]})" title="${b[0]}"></button>`).join('')}</div>`)}
     ${rowv('skinColor', 'phone', 'Change Device Skin Color', `<i class="swatch" style="width:16px;height:16px;background:${c.skinColor}"></i>`, `<div class="opts">${SKINS.map((s) => `<button class="swatch${s === c.skinColor ? ' on' : ''}" data-act="set" data-k="skinColor" data-v='"${s}"' style="background:${s}"></button>`).join('')}</div>`)}
-    <hr><button class="set danger" data-act="reset"><span class="l">${icon('reset', 20)}Reset All Settings</span></button></div>`;
+    <hr><div style="padding:6px 14px;color:var(--muted);font-size:12px">Mirrotex v${(window.MX && MX.version) || ''} · Ctrl+Alt+N new note · Ctrl+Alt+A area screenshot</div><button class="set danger" data-act="reset"><span class="l">${icon('reset', 20)}Reset All Settings</span></button></div>`;
 }
 const SHEETS = {
   more: () => `<header>More Options<button data-act="close">${icon('close', 18)}</button></header><div class="body">
@@ -750,6 +751,7 @@ $('#bShot').onclick = shotFull; $('#nShot').onclick = shotFull;
 $('#bCrop').onclick = startCrop; $('#bLong').onclick = shotLong;
 $('#bRec').onclick = toggleRecord; $('#nRec').onclick = toggleRecord;
 $('#bClip').onclick = () => { save({ clipOpen: !S.cfg.clipOpen }); renderClips(); };
+if (window.MX && MX.host === 'desktop') { $('#bNotes').hidden = false; $('#bNotes').onclick = () => call('float.notes', {}); }
 $('#bDev').onclick = () => openSheet('devices');
 $('#nMore').onclick = () => openSheet('more');
 $('#nSet').onclick = () => openSheet('settings');

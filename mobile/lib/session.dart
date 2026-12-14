@@ -21,7 +21,7 @@ class Session extends ChangeNotifier {
   String via = ''; // 'Wi-Fi' | 'Internet'
   String error = '';
   int rttMs = -1;
-  bool control = true, injectorOk = true;
+  bool control = true, injectorOk = true, awake = false;
   List<Map<String, dynamic>> screens = [];
   int curScreen = 0;
   String hostName = '';
@@ -299,6 +299,7 @@ class Session extends ChangeNotifier {
         if (m['cur'] != null) curScreen = m['cur'];
         if (m['control'] != null) control = m['control'];
         if (m['inj'] != null) injectorOk = m['inj'];
+        if (m['awake'] != null) awake = m['awake'] == true;
         notifyListeners();
         break;
     }
@@ -475,6 +476,13 @@ class Session extends ChangeNotifier {
     send({'t': 'move', 'x': x, 'y': y});
   }
 
+  /// Ask the PC to keep itself awake (works over mobile data too, via the relay).
+  void setAwake(bool on) {
+    awake = on;
+    notifyListeners();
+    send({'t': 'awake', 'on': on});
+    note(on ? 'PC will stay awake' : 'PC may sleep again');
+  }
   void quality(int kbps) => send({'t': 'quality', 'kbps': kbps});
   void selectScreen(int i) => send({'t': 'screen', 'i': i});
 

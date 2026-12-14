@@ -53,7 +53,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     s.ch.onmessage = onMsg; s.mv.onmessage = onMsg;
     s.ch.onopen = async () => {
       const inj = await MX.invoke('remote.injectorInfo').catch(() => ({ ok: false }));
-      send(s, { t: 'info', host: status ? status.name : '', macs: status ? status.macs : undefined, screens: srcs.map((x) => ({ i: x.i, w: x.w, h: x.h, primary: x.primary })), cur: screenIdx, control: device.control, inj: inj.ok });
+      send(s, { t: 'info', host: status ? status.name : '', macs: status ? status.macs : undefined, screens: srcs.map((x) => ({ i: x.i, w: x.w, h: x.h, primary: x.primary })), cur: screenIdx, control: device.control, inj: inj.ok, awake: !!(status && status.keepAwake) });
       for (const sd of pc.getSenders()) tune(sd);
     };
     pc.onicecandidate = (e) => { if (e.candidate) sig(sid, 'ice', JSON.stringify(e.candidate)); };
@@ -68,6 +68,11 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
 
   async function handle(sid, s, m) {
     if (m.t === 'ping') return send(s, { t: 'pong', ts: m.ts });
+    if (m.t === 'awake') { // phone toggles "keep this PC awake" (works over Wi-Fi, mobile data, anywhere the relay reaches)
+      const ok = await MX.invoke('remote.awake', { sid, on: !!m.on }).catch(() => false);
+      if (!ok) return send(s, { t: 'err', m: 'This phone is view-only' });
+      for (const x of sess.values()) send(x, { t: 'info', awake: !!m.on }); return;
+    }
     if (m.t === 'clipget') { const t = await MX.invoke('remote.clip', { sid }).catch(() => ''); return send(s, { t: 'clip', s: t }); }
     if (m.t === 'filedone') { xfer = null; refresh(); return toast(m.ok ? 'Sent — tap Install on your phone' : 'Phone: ' + (m.err || 'failed'), !m.ok); }
     if (m.t === 'quality') { for (const sd of s.pc.getSenders()) tune(sd, m.kbps); return; }

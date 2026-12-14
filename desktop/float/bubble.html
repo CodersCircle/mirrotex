@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Mirrotex bubble</title>
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none;font:13px/1.2 "Segoe UI",system-ui,sans-serif;color:#fff}
+  body{display:flex;flex-direction:column;align-items:flex-start}
+  body.up{flex-direction:column-reverse}
+  body.left{align-items:flex-end}
+  #orb{flex:none;width:56px;height:56px;margin:4px;border-radius:50%;display:grid;place-items:center;cursor:grab;touch-action:none;
+    background:linear-gradient(145deg,#9468ff,#6a35e8);box-shadow:0 4px 16px rgba(80,40,200,.55),0 0 0 2px rgba(255,255,255,.18) inset;opacity:.72;transition:opacity .15s,transform .15s}
+  body.open #orb,#orb:hover{opacity:1}
+  #orb:active{cursor:grabbing;transform:scale(.96)}
+  #menu{display:none;flex-direction:column;gap:6px;padding:2px 4px;width:100%}
+  body.open #menu{display:flex}
+  body.left #menu{align-items:flex-end}
+  .it{display:flex;align-items:center;gap:9px;height:40px;padding:0 15px 0 11px;border-radius:21px;cursor:pointer;border:1px solid rgba(255,255,255,.1);
+    background:rgba(24,24,34,.96);color:#ececf4;font-size:13px;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+  .it:hover{background:#7B45F6;border-color:#9468ff;color:#fff}
+  .it svg{width:20px;height:20px;flex:none}
+  .it{width:176px}.it span{flex:1}body.left .it span{text-align:right}
+  .it.sub{opacity:.85}
+  body.left .it{flex-direction:row-reverse;padding:0 11px 0 15px}
+</style></head>
+<body>
+<div id="menu">
+</div>
+<div id="orb" title="Drag to move · click for a new note · hover for the menu">
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+</div>
+<script>
+const I = {
+  note: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  area: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+  full: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  hide: '<path d="M18 6 6 18M6 6l12 12"/>',
+};
+const items = [['note', 'New note'], ['area', 'Screenshot (area)'], ['full', 'Screenshot (full)'], ['list', 'My notes'], ['hide', 'Hide bubble']];
+const menu = document.getElementById('menu');
+menu.innerHTML = items.map(([a, t]) => `<button class="it${a === 'hide' ? ' sub' : ''}" data-a="${a}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[a]}</svg><span>${t}</span></button>`).join('');
+menu.addEventListener('click', (e) => { const b = e.target.closest('.it'); if (b) { FL.send('hover', false); FL.send('act', b.dataset.a); } });
+
+let t = null, dragging = false;
+const on = () => { clearTimeout(t); if (!dragging) FL.send('hover', true); };
+const off = () => { clearTimeout(t); t = setTimeout(() => FL.send('hover', false), 450); };
+document.documentElement.addEventListener('mouseenter', on);
+document.documentElement.addEventListener('mouseleave', off);
+document.getElementById('orb').addEventListener('mouseenter', on);
+FL.on('layout', ({ on: o, up, left }) => {
+  document.body.classList.toggle('open', !!o); document.body.classList.toggle('up', !!up); document.body.classList.toggle('left', !!left);
+});
+
+// drag the orb; a short click without movement opens a new note
+const orb = document.getElementById('orb');
+let sx = 0, sy = 0, moved = false, down = false;
+orb.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; down = true; moved = false; sx = e.screenX; sy = e.screenY; orb.setPointerCapture(e.pointerId); });
+orb.addEventListener('pointermove', (e) => {
+  if (!down) return;
+  if (!moved && Math.hypot(e.screenX - sx, e.screenY - sy) > 4) { moved = true; dragging = true; FL.send('drag-start', { sx, sy }); }
+  if (moved) FL.send('drag-move', { sx: e.screenX, sy: e.screenY });
+});
+orb.addEventListener('pointerup', (e) => {
+  if (!down) return; down = false; try { orb.releasePointerCapture(e.pointerId); } catch (_) {}
+  if (moved) { FL.send('drag-end'); setTimeout(() => { dragging = false; }, 150); } else FL.send('act', 'note');
+});
+</script></body></html>

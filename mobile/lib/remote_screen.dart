@@ -426,6 +426,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
         _chip('Send file', _pickFile, icon: Icons.upload_file_rounded),
         _chip('Phone clip → PC', _phoneClipToPc, icon: Icons.content_paste_go_rounded),
         _chip('PC → phone clip', _pcClipToPhone, icon: Icons.copy_rounded),
+        _chip(s.awake ? 'PC awake: ON' : 'Keep PC awake', () => s.setAwake(!s.awake), on: s.awake, icon: Icons.bedtime_off_rounded),
       ];
 
   Widget _row(List<Widget> items, {double h = 44}) => Container(
