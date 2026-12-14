@@ -6,18 +6,18 @@
   body.up{flex-direction:column-reverse}
   body.left{align-items:flex-end}
   #orb{flex:none;width:56px;height:56px;margin:4px;border-radius:50%;display:grid;place-items:center;cursor:grab;touch-action:none;
-    background:linear-gradient(145deg,#9468ff,#6a35e8);box-shadow:0 4px 16px rgba(80,40,200,.55),0 0 0 2px rgba(255,255,255,.18) inset;opacity:.72;transition:opacity .15s,transform .15s}
+    background:#7B45F6;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 8px rgba(0,0,0,.45);opacity:.78;transition:opacity .15s cubic-bezier(.22,1,.36,1),transform .15s cubic-bezier(.22,1,.36,1)}
   body.open #orb,#orb:hover{opacity:1}
   #orb:active{cursor:grabbing;transform:scale(.96)}
   #menu{display:none;flex-direction:column;gap:6px;padding:2px 4px;width:100%}
   body.open #menu{display:flex}
   body.left #menu{align-items:flex-end}
-  .it{display:flex;align-items:center;gap:9px;height:40px;padding:0 15px 0 11px;border-radius:21px;cursor:pointer;border:1px solid rgba(255,255,255,.1);
-    background:rgba(24,24,34,.96);color:#ececf4;font-size:13px;white-space:nowrap;box-shadow:0 3px 12px rgba(0,0,0,.4)}
-  .it:hover{background:#7B45F6;border-color:#9468ff;color:#fff}
+  .it{display:flex;align-items:center;gap:9px;height:40px;padding:0 15px 0 11px;border-radius:21px;cursor:pointer;border:1px solid rgba(237,237,237,.08);
+    background:#19191b;color:#ededed;font-size:13px;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.4);transition:background-color .15s cubic-bezier(.22,1,.36,1)}
+  .it:hover{background:#232325;border-color:rgba(237,237,237,.16)}
   .it svg{width:20px;height:20px;flex:none}
   .it{width:176px}.it span{flex:1}body.left .it span{text-align:right}
-  .it.sub{opacity:.85}
+  .it.sub{color:#a1a1a6}
   body.left .it{flex-direction:row-reverse;padding:0 11px 0 15px}
 </style></head>
 <body>

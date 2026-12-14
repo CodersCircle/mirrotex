@@ -1,4 +1,7 @@
 # Changelog
+## 0.3.1
+- UI refresh (unslop pass): neutral graphite surfaces instead of purple-blue tint, no gradients or glows, sentence-case labels, 11px minimum text. Notes editor redesigned: one slim top bar, left tool rail (tools, colours, size), icon buttons with tooltips.
+
 ## 0.3.0
 - New: floating Quick Notes bubble (always on top, drag anywhere, hover for the menu): handwritten notes, text, arrows, boxes, highlighter, and drawing on top of images and screenshots. Area and full-screen screenshots go straight into a note and onto the clipboard. Shortcuts: Ctrl+Alt+N new note, Ctrl+Alt+A area screenshot, Ctrl+Alt+B show/hide the bubble.
 - Fix: screenshots were not reaching the clipboard (the clipboard API changed in Electron 45). The phone clipboard read had the same problem.

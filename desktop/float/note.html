@@ -1,80 +1,95 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Mirrotex Notes</title>
 <style>
-  :root{--primary:#7B45F6;--bg:#0f0f16;--panel:#16161f;--tile:#232331;--line:rgba(255,255,255,.09);--text:#ececf4;--muted:#8c8ca3}
+  :root{--bg:#141415;--deep:#0f0f10;--panel:#19191b;--raised:#232325;--line:rgba(237,237,237,.08);--text:#ededed;--text2:#a1a1a6;--muted:#85858b;--accent:#7B45F6;--ease:cubic-bezier(.22,1,.36,1)}
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden}
-  button,select,input{font:inherit;color:inherit}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/20px "Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
+  button,select,input,textarea{font:inherit;color:inherit}
   button{background:none;border:0;cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   #app{display:flex;flex-direction:column;height:100vh}
-  .bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
-  .grp{display:flex;align-items:center;gap:3px;padding-right:8px;border-right:1px solid var(--line)}
-  .grp:last-child{border:0}
-  .b{display:flex;align-items:center;gap:5px;height:32px;padding:0 10px;border-radius:9px;color:#d8d8e8;white-space:nowrap}
-  .b:hover{background:var(--tile)}
-  .b.on{background:var(--primary);color:#fff}
-  .b svg{width:17px;height:17px;flex:none}
-  .b.ic{padding:0 8px}
-  .sw{width:22px;height:22px;border-radius:50%;border:2px solid transparent;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
-  .sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--primary)}
-  input[type=color]{width:26px;height:26px;padding:0;border:0;background:none;cursor:pointer}
-  input[type=range]{width:90px;accent-color:var(--primary)}
-  #title{background:var(--tile);border:1px solid var(--line);border-radius:9px;height:32px;padding:0 10px;width:190px;outline:none}
-  #title:focus{border-color:var(--primary)}
-  select{background:var(--tile);border:1px solid var(--line);border-radius:9px;height:32px;padding:0 6px}
+  .bar{flex:none;height:48px;display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .sp{flex:1}
+  .sep{width:1px;height:20px;background:var(--line);margin:0 8px;flex:none}
+  .b{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;min-width:32px;padding:0 8px;border-radius:8px;color:var(--text2);white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
+  .b:hover{background:var(--raised);color:var(--text)}
+  .b:active{transform:scale(.97)}
+  .b.on{background:var(--raised);color:var(--text);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+  .b.txt{padding:0 12px}
+  .b.pri{background:var(--text);color:#141415;padding:0 14px;font-weight:500}
+  .b.pri:hover{background:#fff;color:#141415}
+  .b svg{width:18px;height:18px;flex:none}
+  #title{flex:0 1 240px;min-width:120px;height:32px;padding:0 10px;border-radius:8px;background:transparent;border:1px solid transparent;outline:none;color:var(--text);transition:background-color .15s var(--ease),border-color .15s var(--ease)}
+  #title:hover{background:var(--raised)}
+  #title:focus{background:var(--raised);border-color:var(--line)}
+  #title::placeholder{color:var(--muted)}
+  select{height:32px;padding:0 8px;border-radius:8px;background:var(--raised);border:1px solid var(--line);color:var(--text2);outline:none}
   #main{flex:1;min-height:0;display:flex}
-  #drawer{width:250px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:8px;display:none}
+  #rail{flex:none;width:56px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 0;overflow:auto}
+  #tools{display:flex;flex-direction:column;gap:2px}
+  #colors{display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 0}
+  .rs{width:24px;height:1px;background:var(--line);margin:8px 0;flex:none}
+  .sw{width:20px;height:20px;border-radius:50%;border:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);transition:transform .15s var(--ease)}
+  .sw:hover{transform:scale(1.1)}
+  .sw.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--text)}
+  input[type=color]{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;-webkit-appearance:none;appearance:none;overflow:hidden}
+  input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+  input[type=color]::-webkit-color-swatch{border:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  #sizeBox{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:4px}
+  #size{writing-mode:vertical-lr;direction:rtl;height:96px;width:20px;accent-color:var(--accent)}
+  #sizeV{color:var(--muted);font:12px/16px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+  #drawer{width:264px;flex:none;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px;display:none}
   #drawer.open{display:block}
-  .nt{display:flex;gap:9px;align-items:center;padding:6px;border-radius:10px;cursor:pointer;position:relative}
-  .nt:hover,.nt.cur{background:var(--tile)}
-  .nt img{width:64px;height:46px;object-fit:cover;border-radius:6px;background:#fff;flex:none}
-  .nt b{display:block;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-  .nt small{color:var(--muted)}
-  .nt .x{position:absolute;right:4px;top:4px;color:var(--muted);display:none;width:20px;height:20px;border-radius:6px}
-  .nt:hover .x{display:block}.nt .x:hover{background:#ff4d5e;color:#fff}
-  #empty{color:var(--muted);padding:14px;text-align:center}
-  #wrap{flex:1;min-width:0;overflow:auto;position:relative;background:#1a1a24;display:flex}
-  #stage{margin:auto;padding:22px;position:relative}
-  #cv{display:block;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);touch-action:none;cursor:crosshair}
-  #ta{position:absolute;display:none;background:rgba(255,255,255,.85);border:1px dashed #7B45F6;outline:none;resize:both;min-width:80px;min-height:30px;font-family:"Segoe UI",sans-serif;padding:2px 4px;color:#000;z-index:3;overflow:hidden}
-  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#232331;border:1px solid var(--line);padding:8px 16px;border-radius:20px;opacity:0;transition:.25s;pointer-events:none}
-  #toast.show{opacity:1}
-  #hint{position:fixed;right:14px;bottom:12px;color:var(--muted);font-size:11.5px;pointer-events:none}
+  .nt{display:flex;gap:12px;align-items:center;padding:8px;border-radius:10px;cursor:pointer;position:relative;transition:background-color .15s var(--ease)}
+  .nt:hover,.nt.cur{background:var(--raised)}
+  .nt img{width:64px;height:44px;object-fit:cover;border-radius:6px;background:#fff;flex:none}
+  .nt b{display:block;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+  .nt small{color:var(--muted);font-size:12px;line-height:16px}
+  .nt .x{position:absolute;right:8px;top:8px;color:var(--muted);display:none;width:24px;height:24px;border-radius:6px}
+  .nt:hover .x{display:block}.nt .x:hover{background:var(--bg);color:#e5484d}
+  #empty{color:var(--muted);padding:16px;text-align:center}
+  #wrap{flex:1;min-width:0;overflow:auto;position:relative;background:var(--deep);display:flex}
+  #stage{margin:auto;padding:24px;position:relative}
+  #cv{display:block;background:#fff;border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.35);touch-action:none;cursor:crosshair}
+  #ta{position:absolute;display:none;background:rgba(255,255,255,.9);border:1px dashed var(--accent);outline:none;resize:both;min-width:80px;min-height:32px;font-family:"Segoe UI",sans-serif;padding:2px 4px;color:#000;z-index:3;overflow:hidden}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,8px);background:var(--raised);border:1px solid var(--line);padding:8px 16px;border-radius:10px;opacity:0;transition:opacity .2s var(--ease),transform .2s var(--ease);pointer-events:none;color:var(--text)}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #hint{position:fixed;right:16px;bottom:12px;color:var(--muted);font-size:12px;line-height:16px;pointer-events:none}
 </style></head>
 <body><div id="app">
   <div class="bar">
-    <div class="grp"><button class="b ic" id="bDrawer" title="My notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
-      <input id="title" placeholder="Note title"></div>
-    <div class="grp" id="tools"></div>
-    <div class="grp" id="colors"></div>
-    <div class="grp"><input type="range" id="size" min="1" max="40" value="4" title="Size"><span id="sizeV" style="width:24px;color:var(--muted)">4</span></div>
-    <div class="grp">
-      <button class="b ic" id="bUndo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-      <button class="b ic" id="bRedo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
-    </div>
-    <div class="grp">
-      <select id="paper" title="Paper"><option value="white">White</option><option value="cream">Cream</option><option value="grid">Grid</option><option value="dark">Dark</option></select>
-      <button class="b" id="bTall" title="Make the page taller">+ Page</button>
-    </div>
-    <div class="grp">
-      <button class="b" id="bImg" title="Add an image from a file (or paste / drop)">+ Image</button>
-      <button class="b" id="bArea" title="Screenshot an area into this note">+ Area shot</button>
-      <button class="b" id="bFull" title="Screenshot the whole screen into this note">+ Full shot</button>
-    </div>
-    <div class="grp">
-      <button class="b" id="bCopy" title="Copy the note as an image (Ctrl+C)">Copy</button>
-      <button class="b" id="bSave" title="Save as PNG (Ctrl+S)">Save PNG</button>
-      <button class="b" id="bPin" title="Keep this window on top">Pin</button>
-      <button class="b" id="bNew" title="New note">New</button>
-    </div>
+    <button class="b" id="bDrawer" title="My notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <input id="title" placeholder="Untitled note">
+    <div class="sp"></div>
+    <button class="b" id="bUndo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="b" id="bRedo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <span class="sep"></span>
+    <select id="paper" title="Paper"><option value="white">White</option><option value="cream">Cream</option><option value="grid">Grid</option><option value="dark">Dark</option></select>
+    <button class="b" id="bTall" title="Make the page taller"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    <span class="sep"></span>
+    <button class="b" id="bImg" title="Add an image (or paste / drop one)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-9 9"/></svg></button>
+    <button class="b" id="bArea" title="Screenshot an area into this note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></button>
+    <button class="b" id="bFull" title="Screenshot the whole screen into this note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></button>
+    <span class="sep"></span>
+    <button class="b" id="bPin" title="Keep this window on top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 3h6l-1 7 3 3v2H7v-2l3-3Z"/></svg></button>
+    <button class="b" id="bNew" title="New note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button>
+    <button class="b" id="bCopy" title="Copy the note as an image (Ctrl+C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy</span></button>
+    <button class="b pri" id="bSave" title="Save as PNG (Ctrl+S)">Save</button>
   </div>
   <div id="main">
+    <div id="rail">
+      <div id="tools"></div>
+      <div class="rs"></div>
+      <div id="colors"></div>
+      <div class="rs"></div>
+      <div id="sizeBox"><input type="range" id="size" min="1" max="40" value="4" title="Size"><span id="sizeV">4</span></div>
+    </div>
     <div id="drawer"></div>
     <div id="wrap"><div id="stage"><canvas id="cv"></canvas><textarea id="ta"></textarea></div></div>
   </div>
 </div>
 <div id="toast"></div>
-<div id="hint">Paste an image with Ctrl+V · drop files here · Del removes the selected item (Move tool)</div>
+<div id="hint">Ctrl+V pastes an image · Del removes the selected item</div>
 <input type="file" id="file" accept="image/*" hidden multiple>
 <script>
 'use strict';
@@ -98,10 +113,10 @@ const imgCache = {};
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function blank() { return { id: uid(), title: '', w: 1280, h: 800, paper: 'white', objs: [], imgs: {} }; }
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800); }
-const icon = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const icon = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 
 /* ------------------------------------------------------------ toolbar */
-$('tools').innerHTML = TOOLS.map(([k, t, p]) => `<button class="b ic" data-tool="${k}" title="${t}">${icon(p)}</button>`).join('');
+$('tools').innerHTML = TOOLS.map(([k, t, p]) => `<button class="b" data-tool="${k}" title="${t}">${icon(p)}</button>`).join('');
 $('colors').innerHTML = COLORS.map((c) => `<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('') + '<input type="color" id="cust" value="#111111" title="Custom colour">';
 function paintBar() {
   document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
