@@ -1,15 +1,15 @@
 # Mirrotex — status and Mac build handoff
 
-Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.3.0`). Everything is committed and pushed.
+Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.3.2`). Everything is committed and pushed.
 Website: https://mirrotex.coderscircle.in (Hostinger; the phone APK is served from `/app/`, desktop/plugin links point at GitHub Releases `latest`).
 
 ## What exists
 
 | Part | Folder | Status |
 |---|---|---|
-| Electron desktop app (Win/Mac) | `desktop/`, `core/`, `ui/` | Windows built, installed and tested. **macOS never run on a real Mac.** CI builds the DMGs only. |
-| VS Code / Antigravity / Cursor extension | `vscode/` | 0.2.2 (VSIX in the release). Store publish is pending: the `VSCE_PAT` / `OVSX_PAT` secrets are not set. |
-| Phone app "Mirrotex Remote" (Flutter) | `mobile/` | Android APK build 0.2.1+10 on the website. iOS ipa is unsigned (CI only). Not tested on iOS. |
+| Electron desktop app (Win/Mac) | `desktop/`, `core/`, `ui/` | **0.3.2.** Windows built, installed and tested. **macOS never run on a real Mac.** |
+| VS Code / Antigravity / Cursor extension | `vscode/` | 0.3.2 (VSIX in the release). Store publish (Marketplace/Open VSX) is pending: `VSCE_PAT` / `OVSX_PAT` secrets are not set; stores still show 0.1.3. |
+| Phone app "Mirrotex Remote" (Flutter) | `mobile/` | Android APK **0.3.0+11** is live on the website (`/app/`). iOS ipa is built by CI but no longer advertised on the website (Android only). |
 | Remote host (WebRTC, input injection) | `remote/host.js`, `remote/input.js`, `desktop/remote.js` | Works on Windows. Untested on macOS. |
 | PC-to-PC viewer | `remote/client.js`, `ui/src/viewer.js` | Loopback tested on Windows. |
 | PHP relay | `relay/` | Live at `https://mirrotex.coderscircle.in/relay`. |
@@ -34,6 +34,16 @@ Features done: phone remote (screen + trackpad + keyboard, clipboard and files b
 - Floating Quick Notes bubble (`desktop/float.js`, pages in `desktop/float/`): transparent always-on-top window, area / full screenshots, note editor. On macOS verify: the bubble stays above full-screen apps (may need `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })`), Screen Recording permission for the screenshots, global shortcuts (Cmd+Alt+N / Cmd+Alt+A / Cmd+Alt+B) and that the clipboard image pastes (`desktop/clipboard.js` uses the Electron 45 async ClipboardItem API).
 - Phone app has a "Keep PC awake" button (`awake` message on the control channel).
 - Website and apps show version numbers; run `node scripts/stamp-site.js` after each release and upload `docs/`.
+
+## STATE OF v0.3.2 (read first)
+- **The v0.3.2 release has NO macOS DMGs.** Release workflow run "Release v0.3.2": windows, vsix, android, ios succeeded; `desktop (macos-latest)` was **cancelled after exactly 15 minutes with no steps run** (runner never started: GitHub macOS runner problem, not a code error). v0.3.1 DMGs exist (arm64 + x64) but have the old Notes UI. Fix: GitHub → Actions → "Release v0.3.2" → **Re-run failed jobs**, or build locally with `npm run dist:mac` and upload the DMGs to the v0.3.2 release (`gh release upload v0.3.2 release/*.dmg`). The website links to `releases/latest/download/Mirrotex-macOS-arm64.dmg` / `-x64.dmg`, so those two file names must exist on the latest release.
+- Do not bump the version just to retry the build; only bump if you change code.
+
+## New in 0.3.1 / 0.3.2 — also check on macOS
+- Notes editor was redesigned (neutral graphite UI, left tool rail). New tools: **Text box** (drag a box, drag its corner to scale the font), **To-do** (checkbox rows, optional image), Ruled paper, handwriting font. Fonts: `"Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive` — on macOS "Bradley Hand" should be used; verify it looks right and text sits on the ruled lines (`desktop/float/note.html`, `LH = 36`, first rule at y=96).
+- Screenshots taken while a note is open are added **onto that note** (no new note). A camera button (Ctrl/Cmd+Shift+S) saves the note as PNG into `~/Pictures/Mirrotex Notes` and copies it to the clipboard (`fl:note-shot` in `desktop/float.js`).
+- Ctrl shortcuts in the editor use `e.ctrlKey || e.metaKey`; confirm Cmd works on Mac.
+- Website: iPhone download card removed (Android only); download-card buttons fixed. `node scripts/stamp-site.js` stamps versions into `docs/`; the site is deployed by uploading `docs/index.html`, `docs/version.json` (site root) and `docs/app/index.html` to Hostinger by hand (the APK, 37 MB, is chunk-uploaded and joined by a one-shot `join.php`).
 
 ## Notes
 
