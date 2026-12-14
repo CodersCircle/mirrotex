@@ -57,7 +57,7 @@ app.whenReady().then(() => {
   core.start();
   remote.start();
   createWindow();
-  try { floatNotes = require('./float')({ dataDir: core.store.dir, icon: path.join(__dirname, '..', 'assets', 'icon.png') }); floatNotes.start(); } catch (e) { console.error('float notes', e); }
+  try { floatNotes = require('./float')({ getMain: () => win, dataDir: core.store.dir, icon: path.join(__dirname, '..', 'assets', 'icon.png') }); floatNotes.start(); } catch (e) { console.error('float notes', e); }
   // Keep serving paired phones when the window is closed: hide to the tray instead of quitting.
   win.on('close', (e) => { if (!quitting && (remote.hasDevices() || (floatNotes && floatNotes.enabled()))) { e.preventDefault(); win.hide(); } });
   try {

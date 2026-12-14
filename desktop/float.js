@@ -10,7 +10,7 @@ const clip = require('./clipboard');
 const BW = 64, EW = 190, ITEM = 46, MENU = 5 * ITEM + 10;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = function setupFloat({ dataDir, icon }) {
+module.exports = function setupFloat({ dataDir, icon, getMain }) {
   const notesDir = path.join(dataDir, 'notes'); fs.mkdirSync(notesDir, { recursive: true });
   const cfgFile = path.join(dataDir, 'float.json');
   let cfg = { enabled: true, x: null, y: null };
@@ -189,6 +189,12 @@ module.exports = function setupFloat({ dataDir, icon }) {
     if (r.canceled || !r.filePath) return '';
     fs.writeFileSync(r.filePath, Buffer.from(String(png).replace(/^data:image\/png;base64,/, ''), 'base64'));
     return r.filePath;
+  });
+  ipcMain.handle('fl:share', async (e, { png, title }) => {
+    const m = getMain && getMain(); if (!m || m.isDestroyed()) return 'error';
+    const name = (String(title || 'note').replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'note') + '.png';
+    const b64 = String(png).replace(/^data:image\/png;base64,/, '');
+    try { return await m.webContents.executeJavaScript('window.__mxShare ? window.__mxShare(' + JSON.stringify(name) + ',' + JSON.stringify(b64) + ') : "error"'); } catch (_) { return 'error'; }
   });
   ipcMain.handle('fl:note-shot', async (e, { png, title }) => {
     const dir = path.join(app.getPath('pictures'), 'Mirrotex Notes'); fs.mkdirSync(dir, { recursive: true });

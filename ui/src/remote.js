@@ -185,6 +185,11 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     if (a === 'rmturn') return run('remote.turn', { v: document.getElementById('rmTurn').value });
     if (a === 'rmrelay') return run('remote.relay', { url: document.getElementById('rmRelay').value });
   }
+  // lets the Notes window push a note image to a connected phone
+  window.__mxShare = async (name, b64) => {
+    if (!canSend()) return 'no-phone';
+    try { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); await sendFiles([new File([u], name, { type: 'image/png' })]); return 'sent'; } catch (_) { return 'error'; }
+  };
   // a freshly paired phone ends the pairing view
   MX.on('remote:status', (s) => { if (pairing && s.devices.length && !s.pairing) { pairing = null; } });
   return { html, act, reload: () => { viewer.reload(); return reload(); }, onOpen: () => { viewer.reload(); return reload(); }, canSend, sendFiles };

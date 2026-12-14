@@ -1,4 +1,7 @@
 # Changelog
+## 0.3.3
+- Notes: images are now resizable (corner handles) and croppable (Crop / Reset crop, Enter to apply); the rail shows the icon of the selected tool in its colour; new button sends the note as a PNG to the connected phone.
+
 ## 0.3.2
 - Notes: Ruled paper; text now sits on the ruled lines in a handwriting font (plain font switch: Aa); Text box tool with a draggable corner that scales the font; To-do lists with checkboxes and an optional image; square colour swatches, active tool shows its colour, pen-size wedge slider; screenshots go onto the open note instead of creating a new one; new button to save/copy a screenshot of the note itself.
 

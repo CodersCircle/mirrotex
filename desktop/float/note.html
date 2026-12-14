@@ -40,13 +40,15 @@
   .wedge{position:absolute;inset:0;background:var(--raised);clip-path:polygon(46% 100%,54% 100%,100% 0,0 0)}
   .wedge i{position:absolute;left:0;right:0;bottom:0;height:var(--p);background:var(--accent)}
   #size{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;writing-mode:vertical-lr;direction:rtl}
-  #cur{width:30px;height:30px;border-radius:8px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;margin:2px 0 8px;flex:none}
-  #cur i{display:block;background:#111}
+  #cur{width:40px;height:40px;border-radius:10px;background:#6b6b72;box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;margin:2px 0 8px;flex:none}
+  #cur svg{width:24px;height:24px;stroke-width:2}
   #tools .b{position:relative}
   #tools .b.on{background:rgba(123,69,246,.22);color:#fff;box-shadow:inset 2px 0 0 var(--accent)}
-  #tools .b.on::after{content:'';position:absolute;right:3px;bottom:3px;width:9px;height:9px;border-radius:2px;background:var(--cur,#fff);box-shadow:0 0 0 1px rgba(255,255,255,.55)}
-  #tools .b.on[data-tool=eraser]::after,#tools .b.on[data-tool=move]::after{display:none}
   #bFont{font-weight:600;margin-top:8px}
+  #imbar{position:absolute;display:none;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:4;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+  #imbar button{height:28px;padding:0 10px;border-radius:6px;color:var(--text2);font-size:13px;transition:background-color .15s var(--ease)}
+  #imbar button:hover{background:var(--raised);color:var(--text)}
+  #imbar button.pri{background:var(--accent);color:#fff}
   #tdbar{position:absolute;display:none;gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:4;box-shadow:0 4px 16px rgba(0,0,0,.4)}
   #tdbar button{height:28px;padding:0 10px;border-radius:6px;color:var(--text2);font-size:13px;transition:background-color .15s var(--ease)}
   #tdbar button:hover{background:var(--raised);color:var(--text)}
@@ -86,6 +88,7 @@
     <span class="sep"></span>
     <button class="b" id="bPin" title="Keep this window on top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 3h6l-1 7 3 3v2H7v-2l3-3Z"/></svg></button>
     <button class="b" id="bNew" title="New note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button>
+    <button class="b" id="bShare" title="Send this note to the connected phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M12 15V8M9.5 10.5 12 8l2.5 2.5"/></svg></button>
     <button class="b" id="bShot" title="Screenshot of this note: saves a PNG in Pictures/Mirrotex Notes and copies it (Ctrl+Shift+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h1.5l1-2h7l1 2H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <button class="b" id="bCopy" title="Copy the note as an image (Ctrl+C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Copy</span></button>
     <button class="b pri" id="bSave" title="Save as PNG (Ctrl+S)">Save</button>
@@ -94,14 +97,14 @@
     <div id="rail">
       <div id="tools"></div>
       <div class="rs"></div>
-      <div id="cur" title="Current pen"><i id="curDot"></i></div>
+      <div id="cur" title="Selected tool"></div>
       <div id="colors"></div>
       <div class="rs"></div>
       <div id="sizeBox"><div class="wedgeWrap" title="Pen size"><div class="wedge"><i></i></div><input type="range" id="size" min="1" max="40" value="4"></div><span id="sizeV">4</span></div>
       <button class="b" id="bFont" title="Text font: handwriting / plain">Aa</button>
     </div>
     <div id="drawer"></div>
-    <div id="wrap"><div id="stage"><canvas id="cv"></canvas><textarea id="ta"></textarea><div id="tdbar"><button data-td="edit">Edit</button><button data-td="img">Add image</button><button data-td="noimg">Remove image</button><button data-td="del">Delete</button></div></div></div>
+    <div id="wrap"><div id="stage"><canvas id="cv"></canvas><textarea id="ta"></textarea><div id="imbar"><button data-im="crop">Crop</button><button data-im="uncrop">Reset crop</button><button data-im="done" class="pri">Done</button><button data-im="cancel">Cancel</button><button data-im="del">Delete</button></div><div id="tdbar"><button data-td="edit">Edit</button><button data-td="img">Add image</button><button data-td="noimg">Remove image</button><button data-td="del">Delete</button></div></div></div>
   </div>
 </div>
 <div id="toast"></div>
@@ -141,7 +144,7 @@ $('tools').innerHTML = TOOLS.map(([k, t, p]) => `<button class="b" data-tool="${
 $('colors').innerHTML = COLORS.map((c) => `<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('') + '<input type="color" id="cust" value="#111111" title="Custom colour">';
 function paintBar() {
   $('tools').style.setProperty('--cur', color);
-  { const d = $('curDot'), s = Math.max(3, Math.min(24, size * (tool === 'hl' ? 2 : 1))); d.style.width = d.style.height = s + 'px'; d.style.background = color; d.style.borderRadius = tool === 'hl' ? '2px' : '50%'; d.style.opacity = tool === 'hl' ? .5 : 1; }
+  { const t = TOOLS.find((x) => x[0] === tool); const cu = $('cur'); cu.innerHTML = t ? icon(t[2]) : ''; cu.title = 'Selected: ' + (t ? t[1] : ''); cu.style.color = (tool === 'eraser' || tool === 'move') ? '#fff' : color; }
   $('size').closest('.wedgeWrap').style.setProperty('--p', ((size - 1) / 39 * 100) + '%');
   $('bFont').textContent = 'Aa'; $('bFont').style.fontFamily = FAM[fontMode]; $('bFont').title = 'Text font: ' + (fontMode === 'hand' ? 'handwriting' : 'plain') + ' (click to switch)';
   document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
@@ -161,6 +164,7 @@ function setColor(c) {
 $('size').oninput = (e) => { size = +e.target.value; $('sizeV').textContent = size; paintBar(); };
 $('bFont').onclick = () => { fontMode = fontMode === 'hand' ? 'sans' : 'hand'; paintBar(); toast('Text font: ' + (fontMode === 'hand' ? 'handwriting' : 'plain')); };
 $('bShot').onclick = () => noteShot();
+$('bShare').onclick = async () => { commitText(); const r = await FL.invoke('share', { png: flat(), title: S.title || guessTitle() }).catch(() => 'error'); toast(r === 'sent' ? 'Note sent to your phone' : r === 'no-phone' ? 'Connect Mirrotex Remote on your phone first' : 'Could not send to the phone'); };
 $('paper').onchange = (e) => { snap(); S.paper = e.target.value; draw(); dirty(); };
 $('bTall').onclick = () => { snap(); S.h += 600; fit(); draw(); dirty(); wrapScrollEnd(); };
 $('title').oninput = (e) => { S.title = e.target.value; dirty(); };
@@ -255,7 +259,7 @@ function getImg(id) {
 }
 function drawObj(c, o) {
   c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
-  if (o.t === 'img') { const im = getImg(o.id); if (im.complete && im.naturalWidth) c.drawImage(im, o.x, o.y, o.w, o.h); }
+  if (o.t === 'img') { const im = getImg(o.id); if (im.complete && im.naturalWidth) { if (o.crop) c.drawImage(im, o.crop.x, o.crop.y, o.crop.w, o.crop.h, o.x, o.y, o.w, o.h); else c.drawImage(im, o.x, o.y, o.w, o.h); } }
   else if (o.t === 'path') {
     c.strokeStyle = o.c; c.fillStyle = o.c; c.globalAlpha = o.a || 1; c.lineWidth = o.sw;
     const p = o.pts;
@@ -294,14 +298,45 @@ function drawObj(c, o) {
   }
   c.restore();
 }
+let cropState = null; // {idx, x, y, w, h} while cropping an image
 let live = null; // object being drawn right now
 function render(c, withUi) {
   paper(c); for (const o of S.objs) drawObj(c, o); if (live) drawObj(c, live);
+  if (withUi && cropState) {
+    const o = S.objs[cropState.idx], r = cropState; c.save(); c.fillStyle = 'rgba(0,0,0,.55)';
+    c.fillRect(o.x, o.y, o.w, r.y - o.y); c.fillRect(o.x, r.y + r.h, o.w, o.y + o.h - r.y - r.h); c.fillRect(o.x, r.y, r.x - o.x, r.h); c.fillRect(r.x + r.w, r.y, o.x + o.w - r.x - r.w, r.h);
+    c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(r.x, r.y, r.w, r.h); c.fillStyle = '#7B45F6';
+    for (const [px, py] of cropHandles(r)) c.fillRect(px - 7, py - 7, 14, 14); c.restore();
+  }
   if (withUi && sel >= 0 && S.objs[sel]) {
-    const b = bbox(S.objs[sel]); c.save(); c.strokeStyle = '#7B45F6'; c.setLineDash([6, 4]); c.lineWidth = 2; c.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8); c.setLineDash([]); if (S.objs[sel].t === 'tbox') { c.fillStyle = '#7B45F6'; c.fillRect(b.x + b.w - 3, b.y + b.h - 3, 14, 14); } c.restore();
+    const b = bbox(S.objs[sel]); c.save(); c.strokeStyle = '#7B45F6'; c.setLineDash([6, 4]); c.lineWidth = 2; c.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8); c.setLineDash([]); if (S.objs[sel].t === 'tbox') { c.fillStyle = '#7B45F6'; c.fillRect(b.x + b.w - 3, b.y + b.h - 3, 14, 14); }
+    if (S.objs[sel].t === 'img' && !cropState) { c.fillStyle = '#7B45F6'; for (const [px, py] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) c.fillRect(px - 8, py - 8, 16, 16); } c.restore();
   }
 }
-function draw() { if (cv.width !== S.w || cv.height !== S.h) { cv.width = S.w; cv.height = S.h; } render(ctx, true); paintBar(); placeTdBar(); }
+function cropHandles(r) { const mx = r.x + r.w / 2, my = r.y + r.h / 2; return [[r.x, r.y, 'tl'], [mx, r.y, 't'], [r.x + r.w, r.y, 'tr'], [r.x + r.w, my, 'r'], [r.x + r.w, r.y + r.h, 'br'], [mx, r.y + r.h, 'b'], [r.x, r.y + r.h, 'bl'], [r.x, my, 'l']]; }
+function imgCorner(o, x, y) { const R = 14 / Math.max(.3, zoom); for (const [cx, cy, n] of [[o.x, o.y, 'tl'], [o.x + o.w, o.y, 'tr'], [o.x, o.y + o.h, 'bl'], [o.x + o.w, o.y + o.h, 'br']]) if (Math.abs(x - cx) <= R && Math.abs(y - cy) <= R) return n; return null; }
+function startCrop(idx) { const o = S.objs[idx]; cropState = { idx, x: o.x, y: o.y, w: o.w, h: o.h }; draw(); }
+function applyCrop() {
+  if (!cropState) return; const o = S.objs[cropState.idx], r = cropState, im = getImg(o.id), c = o.crop || { x: 0, y: 0, w: im.naturalWidth, h: im.naturalHeight }, s = c.w / o.w;
+  snap(); o.crop = { x: c.x + (r.x - o.x) * s, y: c.y + (r.y - o.y) * s, w: r.w * s, h: r.h * s }; o.x = r.x; o.y = r.y; o.w = r.w; o.h = r.h; cropState = null; draw(); dirty();
+}
+function uncrop(o) { if (!o.crop) return; const im = getImg(o.id), s = o.w / o.crop.w; snap(); o.x -= o.crop.x * s; o.y -= o.crop.y * s; o.w = im.naturalWidth * s; o.h = im.naturalHeight * s; delete o.crop; draw(); dirty(); }
+function placeImBar() {
+  const bar = $('imbar'), o = sel >= 0 ? S.objs[sel] : null;
+  if (!o || o.t !== 'img' || tool !== 'move') { bar.style.display = 'none'; return; }
+  const r = cv.getBoundingClientRect(), st = $('stage').getBoundingClientRect();
+  bar.style.display = 'flex'; bar.style.left = Math.max(0, r.left - st.left + o.x * zoom) + 'px'; bar.style.top = Math.max(0, r.top - st.top + o.y * zoom - 44) + 'px';
+  const q = (k) => bar.querySelector('[data-im=' + k + ']'); const cr = !!cropState;
+  q('crop').style.display = cr ? 'none' : ''; q('uncrop').style.display = (!cr && o.crop) ? '' : 'none'; q('done').style.display = q('cancel').style.display = cr ? '' : 'none'; q('del').style.display = cr ? 'none' : '';
+}
+$('imbar').addEventListener('mousedown', (e) => e.preventDefault());
+$('imbar').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-im]'); if (!b || sel < 0) return; const o = S.objs[sel]; if (!o || o.t !== 'img') return;
+  const a = b.dataset.im;
+  if (a === 'crop') startCrop(sel); else if (a === 'uncrop') uncrop(o); else if (a === 'done') applyCrop();
+  else if (a === 'cancel') { cropState = null; draw(); } else if (a === 'del') { snap(); S.objs.splice(sel, 1); sel = -1; draw(); dirty(); }
+});
+function draw() { if (cv.width !== S.w || cv.height !== S.h) { cv.width = S.w; cv.height = S.h; } render(ctx, true); paintBar(); placeTdBar(); placeImBar(); }
 function placeTdBar() {
   const bar = $('tdbar'), o = sel >= 0 ? S.objs[sel] : null;
   if (!o || o.t !== 'todo' || (tool !== 'move' && tool !== 'todo') || editing) { bar.style.display = 'none'; return; }
@@ -351,6 +386,12 @@ cv.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   commitText();
   const [x, y] = pos(e); cv.setPointerCapture(e.pointerId);
+  if (cropState) {
+    const r = cropState, R = 16 / Math.max(.3, zoom); let hd = null;
+    for (const [px, py, n] of cropHandles(r)) if (Math.abs(x - px) <= R && Math.abs(y - py) <= R) { hd = n; break; }
+    if (hd) drawing = { kind: 'cropdrag', h: hd }; else if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) drawing = { kind: 'cropmove', lx: x, ly: y }; else drawing = null;
+    return;
+  }
   if (tool === 'pen' || tool === 'hl') {
     snap(); const hl = tool === 'hl';
     live = { t: 'path', c: color, sw: hl ? size * 3 : size, a: hl ? .35 : 1, pts: [[x, y]] }; drawing = { kind: 'path' };
@@ -374,6 +415,7 @@ cv.addEventListener('pointerdown', (e) => {
     drawing = null;
   }
   else if (tool === 'move') {
+    if (sel >= 0 && S.objs[sel] && S.objs[sel].t === 'img') { const o = S.objs[sel], cn = imgCorner(o, x, y); if (cn) { snap(); drawing = { kind: 'iresize', cn, ax: cn.includes('l') ? o.x + o.w : o.x, ay: cn.includes('t') ? o.y + o.h : o.y, ratio: o.w / o.h }; return; } }
     if (sel >= 0 && S.objs[sel] && S.objs[sel].t === 'tbox') { const o = S.objs[sel], b = bbox(o); if (x >= b.x + b.w - 8 && x <= b.x + b.w + 14 && y >= b.y + b.h - 8 && y <= b.y + b.h + 14) { snap(); drawing = { kind: 'resize', ow: o.w, oh: o.h, os: o.size }; return; } }
     sel = -1; for (let i = S.objs.length - 1; i >= 0; i--) if (hit(S.objs[i], x, y, 6)) { sel = i; break; }
     if (sel >= 0 && S.objs[sel].t === 'todo' && todoCheckAt(S.objs[sel], x, y) >= 0) { const r = todoCheckAt(S.objs[sel], x, y); snap(); S.objs[sel].items[r].done = !S.objs[sel].items[r].done; dirty(); }
@@ -391,6 +433,14 @@ cv.addEventListener('pointermove', (e) => {
     }
   } else if (drawing.kind === 'shape') {
     if (live.t === 'arrow') { live.x2 = x; live.y2 = y; } else { live.x = Math.min(live.ox, x); live.y = Math.min(live.oy, y); live.w = Math.abs(x - live.ox); live.h = Math.abs(y - live.oy); }
+  } else if (drawing.kind === 'cropdrag' || drawing.kind === 'cropmove') {
+    const r = cropState, o = S.objs[r.idx], M = 24, x2 = r.x + r.w, y2 = r.y + r.h, cl = (v, a, b2) => Math.max(a, Math.min(b2, v));
+    if (drawing.kind === 'cropmove') { r.x = cl(r.x + x - drawing.lx, o.x, o.x + o.w - r.w); r.y = cl(r.y + y - drawing.ly, o.y, o.y + o.h - r.h); drawing.lx = x; drawing.ly = y; }
+    else { const hd = drawing.h; let nx = r.x, ny = r.y, nx2 = x2, ny2 = y2;
+      if (hd.includes('l')) nx = cl(x, o.x, x2 - M); if (hd.includes('r')) nx2 = cl(x, r.x + M, o.x + o.w); if (hd.includes('t')) ny = cl(y, o.y, y2 - M); if (hd.includes('b')) ny2 = cl(y, r.y + M, o.y + o.h);
+      r.x = nx; r.y = ny; r.w = nx2 - nx; r.h = ny2 - ny; }
+  } else if (drawing.kind === 'iresize') {
+    const o = S.objs[sel], w = Math.max(30, Math.abs(x - drawing.ax)), hh = w / drawing.ratio; o.w = w; o.h = hh; o.x = drawing.cn.includes('l') ? drawing.ax - w : drawing.ax; o.y = drawing.cn.includes('t') ? drawing.ay - hh : drawing.ay;
   } else if (drawing.kind === 'tbdrag') { live.x = Math.min(drawing.ox, x); live.y = Math.min(drawing.oy, y); live.w = Math.abs(x - drawing.ox); live.h = Math.abs(y - drawing.oy); }
   else if (drawing.kind === 'resize') { const o = S.objs[sel], nw = Math.max(60, x - o.x), k = nw / drawing.ow; o.w = nw; o.size = Math.max(8, Math.round(drawing.os * k * 2) / 2); o.h = drawing.oh * k; }
   else if (drawing.kind === 'erase') erase(x, y);
@@ -461,7 +511,7 @@ async function addImageURL(url) {
     const k = Math.min(1, (S.w * .9) / w, (S.h * .9) / h); w = Math.round(w * k); h = Math.round(h * k);
     S.imgs[id] = url; imgCache[id] = im; S.objs.push({ t: 'img', id, x: Math.round((S.w - w) / 2), y: Math.round(Math.min(40, (S.h - h) / 2)), w, h });
   }
-  sel = (tool === 'move') ? S.objs.length - 1 : -1; fit(); draw(); dirty();
+  tool = 'move'; sel = S.objs.length - 1; fit(); draw(); dirty();
 }
 function addImageFile(f) { return new Promise((res) => { const r = new FileReader(); r.onload = async () => { try { await addImageURL(r.result); } catch (_) { toast('Could not read that image'); } res(); }; r.readAsDataURL(f); }); }
 window.addEventListener('paste', async (e) => {
@@ -501,6 +551,7 @@ $('drawer').onclick = async (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (e.target === ta || e.target === $('title')) return;
+  if (cropState) { if (e.key === 'Enter') { e.preventDefault(); applyCrop(); } else if (e.key === 'Escape') { e.preventDefault(); cropState = null; draw(); } return; }
   const k = e.key.toLowerCase(), m = e.ctrlKey || e.metaKey;
   if (m && k === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : undo(); }
   else if (m && k === 'y') { e.preventDefault(); doRedo(); }
