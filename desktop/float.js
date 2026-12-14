@@ -150,8 +150,9 @@ module.exports = function setupFloat({ dataDir, icon, getMain }) {
       return;
     }
     pendingOpen = payload || {};
+    const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     editor = new BrowserWindow({
-      width: 1120, height: 780, minWidth: 700, minHeight: 440, title: 'Mirrotex Notes', backgroundColor: '#0f0f16', autoHideMenuBar: true, icon, webPreferences,
+      width: Math.min(1200, wa.width), height: Math.min(960, wa.height), x: wa.x + Math.round((wa.width - Math.min(1200, wa.width)) / 2), y: wa.y + Math.round((wa.height - Math.min(960, wa.height)) / 2), minWidth: 700, minHeight: 440, title: 'Mirrotex Notes', backgroundColor: '#0f0f16', autoHideMenuBar: true, icon, webPreferences,
     });
     editor.setMenuBarVisibility(false);
     editor.loadFile(page('note.html'));

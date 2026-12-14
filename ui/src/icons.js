@@ -16,6 +16,7 @@ const MAP = {
 const kebab = (k) => k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
 
 export function icon(name, size = 20, sw) {
+  size = Math.round(size * 1.25); // bigger icons everywhere
   const data = H[MAP[name]];
   if (!data) return `<span class="missing-icon" title="${name}"></span>`;
   const kids = data.map(([tag, attrs]) => {

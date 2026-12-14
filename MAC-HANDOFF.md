@@ -1,14 +1,14 @@
 # Mirrotex — status and Mac build handoff
 
-Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.3.2`). Everything is committed and pushed.
+Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.3.4`). Everything is committed and pushed.
 Website: https://mirrotex.coderscircle.in (Hostinger; the phone APK is served from `/app/`, desktop/plugin links point at GitHub Releases `latest`).
 
 ## What exists
 
 | Part | Folder | Status |
 |---|---|---|
-| Electron desktop app (Win/Mac) | `desktop/`, `core/`, `ui/` | **0.3.2.** Windows built, installed and tested. **macOS never run on a real Mac.** |
-| VS Code / Antigravity / Cursor extension | `vscode/` | 0.3.2 (VSIX in the release). Store publish (Marketplace/Open VSX) is pending: `VSCE_PAT` / `OVSX_PAT` secrets are not set; stores still show 0.1.3. |
+| Electron desktop app (Win/Mac) | `desktop/`, `core/`, `ui/` | **0.3.4.** Windows built, installed and tested. **macOS never run on a real Mac.** |
+| VS Code / Antigravity / Cursor extension | `vscode/` | 0.3.4 (VSIX in the release). Store publish (Marketplace/Open VSX) is pending: `VSCE_PAT` / `OVSX_PAT` secrets are not set; stores still show 0.1.3. |
 | Phone app "Mirrotex Remote" (Flutter) | `mobile/` | Android APK **0.3.0+11** is live on the website (`/app/`). iOS ipa is built by CI but no longer advertised on the website (Android only). |
 | Remote host (WebRTC, input injection) | `remote/host.js`, `remote/input.js`, `desktop/remote.js` | Works on Windows. Untested on macOS. |
 | PC-to-PC viewer | `remote/client.js`, `ui/src/viewer.js` | Loopback tested on Windows. |
@@ -35,9 +35,20 @@ Features done: phone remote (screen + trackpad + keyboard, clipboard and files b
 - Phone app has a "Keep PC awake" button (`awake` message on the control channel).
 - Website and apps show version numbers; run `node scripts/stamp-site.js` after each release and upload `docs/`.
 
-## STATE OF v0.3.2 (read first)
+## STATE OF v0.3.4 (read first)
+- Versions: desktop + extension **0.3.4**, Android APK **0.3.0+11** (unchanged, live on the website). Everything is committed and pushed (tags v0.3.0 … v0.3.4).
+- The Hostinger website still shows desktop **0.3.3**: `docs/` is stamped 0.3.4 in git but `docs/index.html` + `docs/version.json` have not been re-uploaded yet (manual File Manager upload, see below). Low priority.
+- Last Windows build: Setup.exe for 0.3.4 was built/installed by the Windows side; macOS has never been built from 0.3.2 onward (CI job cancelled, see next bullet).
+
+## STATE OF v0.3.2 CI (still unresolved)
 - **The v0.3.2 release has NO macOS DMGs.** Release workflow run "Release v0.3.2": windows, vsix, android, ios succeeded; `desktop (macos-latest)` was **cancelled after exactly 15 minutes with no steps run** (runner never started: GitHub macOS runner problem, not a code error). v0.3.1 DMGs exist (arm64 + x64) but have the old Notes UI. Fix: GitHub → Actions → "Release v0.3.2" → **Re-run failed jobs**, or build locally with `npm run dist:mac` and upload the DMGs to the v0.3.2 release (`gh release upload v0.3.2 release/*.dmg`). The website links to `releases/latest/download/Mirrotex-macOS-arm64.dmg` / `-x64.dmg`, so those two file names must exist on the latest release.
 - Do not bump the version just to retry the build; only bump if you change code.
+
+## New in 0.3.3 / 0.3.4 — also check on macOS
+- Notes images: corner-handle resize (aspect locked) and Crop (Crop button → drag handles/inside → Enter or Done, Esc cancels, Reset crop). Adding/pasting an image selects it with the Select tool.
+- "Send note to phone" button (phone-arrow icon in the Notes top bar): the editor calls `fl:share` → main window `window.__mxShare(name, base64)` (defined in `ui/src/remote.js`) → sends the PNG over the existing phone file data channel. Needs a phone connected; otherwise shows a hint.
+- Notes rail: Select (arrow) is the first and default tool, the rail shows the selected tool's icon in the chosen colour, colours are a 2-column grid, icons are larger everywhere (`ui/src/icons.js` scales icon sizes ×1.25).
+- Editor window opens at up to 1200×960, centred in the work area of the display under the cursor (`desktop/float.js`). Verify on a MacBook screen that nothing is clipped and the rail does not scroll.
 
 ## New in 0.3.1 / 0.3.2 — also check on macOS
 - Notes editor was redesigned (neutral graphite UI, left tool rail). New tools: **Text box** (drag a box, drag its corner to scale the font), **To-do** (checkbox rows, optional image), Ruled paper, handwriting font. Fonts: `"Ink Free","Segoe Print","Bradley Hand","Comic Sans MS",cursive` — on macOS "Bradley Hand" should be used; verify it looks right and text sits on the ruled lines (`desktop/float/note.html`, `LH = 36`, first rule at y=96).

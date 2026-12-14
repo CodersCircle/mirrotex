@@ -1,4 +1,7 @@
 # Changelog
+## 0.3.4
+- Notes: the Select (arrow) tool is first and the default; the rail shows the selected tool's icon; larger icons throughout the Notes editor and the main app.
+
 ## 0.3.3
 - Notes: images are now resizable (corner handles) and croppable (Crop / Reset crop, Enter to apply); the rail shows the icon of the selected tool in its colour; new button sends the note as a PNG to the connected phone.
 
