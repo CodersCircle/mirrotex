@@ -1,4 +1,7 @@
 # Changelog
+## 0.3.2
+- Notes: Ruled paper; text now sits on the ruled lines in a handwriting font (plain font switch: Aa); Text box tool with a draggable corner that scales the font; To-do lists with checkboxes and an optional image; square colour swatches, active tool shows its colour, pen-size wedge slider; screenshots go onto the open note instead of creating a new one; new button to save/copy a screenshot of the note itself.
+
 ## 0.3.1
 - UI refresh (unslop pass): neutral graphite surfaces instead of purple-blue tint, no gradients or glows, sentence-case labels, 11px minimum text. Notes editor redesigned: one slim top bar, left tool rail (tools, colours, size), icon buttons with tooltips.
 

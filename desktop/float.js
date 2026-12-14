@@ -132,7 +132,8 @@ module.exports = function setupFloat({ dataDir, icon }) {
       try { await clip.writeImageBuffer(png); } catch (_) {}
       const url = 'data:image/png;base64,' + png.toString('base64');
       restore();
-      if (to === 'editor' && editor && !editor.isDestroyed()) { editor.show(); editor.focus(); editor.webContents.send('fl:add-image', { url, copied: true }); }
+      if (editor && !editor.isDestroyed()) { // a note is open: the screenshot goes on top of that note, never into a new one
+        editor.show(); editor.focus(); editor.webContents.send('fl:add-image', { url, copied: true }); }
       else openEditor({ image: url, copied: true });
     } catch (e) {
       restore();
@@ -188,6 +189,14 @@ module.exports = function setupFloat({ dataDir, icon }) {
     if (r.canceled || !r.filePath) return '';
     fs.writeFileSync(r.filePath, Buffer.from(String(png).replace(/^data:image\/png;base64,/, ''), 'base64'));
     return r.filePath;
+  });
+  ipcMain.handle('fl:note-shot', async (e, { png, title }) => {
+    const dir = path.join(app.getPath('pictures'), 'Mirrotex Notes'); fs.mkdirSync(dir, { recursive: true });
+    const base = String(title || 'note').replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'note';
+    const file = path.join(dir, base + '-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.png');
+    const buf = Buffer.from(String(png).replace(/^data:image\/png;base64,/, ''), 'base64'); fs.writeFileSync(file, buf);
+    try { await clip.writeImageBuffer(buf); } catch (_) {}
+    return { path: file };
   });
   ipcMain.handle('fl:pin', (e, { on }) => { if (editor && !editor.isDestroyed()) editor.setAlwaysOnTop(!!on, 'floating'); return !!on; });
 

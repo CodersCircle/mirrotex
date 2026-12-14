@@ -35,12 +35,6 @@ a{color:var(--p2)}
     <a class="btn" href="Mirrotex-Remote.apk" download>Download for Android (.apk)</a>
   </div>
 
-  <div class="card" id="ios">
-    <h3>iPhone <em class="vt">v<b data-v="desktop">0.3.1</b></em></h3>
-    <p>The iOS build is not on the App Store yet. Sideload the unsigned build with AltStore or Sideloadly.</p>
-    <a class="btn ghost" href="https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-Remote-ios-unsigned.ipa">Download iOS build (.ipa)</a>
-  </div>
-
   <div class="card" style="text-align:center">
     <h3>On a computer? Scan to open on your phone</h3>
     <p style="margin-bottom:12px">Point your phone camera at the code.</p>
@@ -59,7 +53,7 @@ a{color:var(--p2)}
 <script>
 // highlight the right store for the visitor
 var ua=navigator.userAgent, id=/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'android':'';
-if(id){var c=document.getElementById(id);c.style.borderColor='rgba(123,69,246,.7)';c.parentNode.insertBefore(c,c.parentNode.children[3]);}
+var c=id&&document.getElementById(id);if(c){c.style.borderColor='rgba(123,69,246,.7)';c.parentNode.insertBefore(c,c.parentNode.children[3]);}
 </script>
 </body>
 </html>
