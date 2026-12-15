@@ -523,7 +523,7 @@ window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', async (e) => { e.preventDefault(); for (const f of e.dataTransfer.files) if (f.type.startsWith('image/')) await addImageFile(f); });
 
 /* ------------------------------------------------------------ actions */
-async function noteShot() { commitText(); const r = await FL.invoke('note-shot', { png: flat(), title: S.title || guessTitle() }).catch(() => null); toast(r && r.path ? 'Note screenshot saved and copied' : 'Could not save the screenshot'); }
+async function noteShot() { commitText(); const r = await FL.invoke('note-shot', { png: flat(), title: S.title || guessTitle() }).catch(() => null); toast(r && r.path ? 'Note screenshot saved to Pictures/Mirrotex Notes' + (r.copied ? ' and copied to the clipboard' : ' (clipboard copy failed)') : 'Could not save the screenshot'); }
 async function copyImage() { commitText(); try { await FL.invoke('copy-png', { png: flat() }); toast('Copied — paste it anywhere'); } catch (e) { toast('Copy failed: ' + (e.message || e)); } }
 async function saveAs() { commitText(); const p = await FL.invoke('save-as', { png: flat(), name: (S.title || 'note').replace(/[^\w\- ]+/g, '').trim() || 'note' }); if (p) toast('Saved ' + p); }
 async function newNote(payload) {
@@ -565,13 +565,13 @@ window.addEventListener('keydown', (e) => {
 /* ------------------------------------------------------------ main-process events */
 async function handle(p) {
   p = p || {};
-  if (p.image) { await addImageURL(p.image); toast(p.copied ? 'Screenshot copied and added to this note' : 'Image added'); }
+  if (p.image) { await addImageURL(p.image); toast('Screenshot added to the note' + (p.copied ? ', copied to the clipboard' : ', but the clipboard copy failed') + (p.saved ? ' and saved to Pictures/Mirrotex Notes' : '')); }
   else if (p.id) await openById(p.id);
   else if (p.list) { $('drawer').classList.add('open'); refreshList(); fit(); }
   else await newNote();
 }
 FL.on('open', handle);
-FL.on('add-image', async (p) => { await addImageURL(p.url); toast('Screenshot added to the note' + (p.copied ? ' and copied' : '')); });
+FL.on('add-image', async (p) => { await addImageURL(p.url); toast('Screenshot added to the note' + (p.copied ? ', copied to the clipboard' : ', but the clipboard copy failed') + (p.saved ? ' and saved to Pictures/Mirrotex Notes' : '')); });
 window.addEventListener('beforeunload', () => { try { commitText(); persist(); } catch (_) {} });
 (async () => { fit(); draw(); const p = await FL.invoke('init'); if (p && (p.image || p.id || p.list)) await handle(p); paintBar(); })();
 </script></body></html>

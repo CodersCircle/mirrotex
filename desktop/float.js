@@ -1,7 +1,7 @@
 'use strict';
 // Mirrotex floating notes: an always-on-top bubble (hover → menu) that opens a handwriting / annotation editor
 // and takes full-screen or area screenshots into notes. Notes live in <dataDir>/notes.
-const { app, BrowserWindow, ipcMain, screen, desktopCapturer, globalShortcut, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, desktopCapturer, globalShortcut, dialog, Notification, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -55,11 +55,17 @@ module.exports = function setupFloat({ dataDir, icon, getMain }) {
     bubble.setAlwaysOnTop(true, 'screen-saver');
     if (process.platform === 'darwin') bubble.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     bubble.loadFile(page('bubble.html'));
-    bubble.once('ready-to-show', () => { if (cfg.enabled) bubble.showInactive(); });
+    bubble.once('ready-to-show', () => { if (cfg.enabled && !hiddenNow) bubble.showInactive(); });
     bubble.on('closed', () => { bubble = null; });
   }
+  let hiddenNow = false; // 'Hide' from the bubble menu: hidden for this session only, it is back at the next launch
+  function hideNow() {
+    hiddenNow = true; if (bubble && !bubble.isDestroyed()) { layout(false); bubble.hide(); }
+    if (api.onChange) { try { api.onChange(); } catch (_) {} }
+    try { const n = new Notification({ title: 'Mirrotex bubble hidden', body: 'Bring it back with Ctrl+Alt+B, the tray icon menu, or click here.' }); n.on('click', () => setEnabled(true)); n.show(); } catch (_) {}
+  }
   function setEnabled(on) {
-    cfg.enabled = !!on; saveCfg(); if (api.onChange) { try { api.onChange(); } catch (_) {} }
+    hiddenNow = false; cfg.enabled = !!on; saveCfg(); if (api.onChange) { try { api.onChange(); } catch (_) {} }
     if (on) { createBubble(); if (bubble) bubble.showInactive(); } else if (bubble && !bubble.isDestroyed()) { layout(false); bubble.hide(); }
     return cfg.enabled;
   }
@@ -73,7 +79,7 @@ module.exports = function setupFloat({ dataDir, icon, getMain }) {
   });
   ipcMain.on('fl:drag-end', () => { if (drag) { drag = null; cfg.x = anchor.x; cfg.y = anchor.y; saveCfg(); } });
   ipcMain.on('fl:act', (e, a) => {
-    if (a === 'hide') return setEnabled(false);
+    if (a === 'hide') return hideNow();
     if (a === 'note') return openEditor({});
     if (a === 'list') return openEditor({ list: true });
     if (a === 'area' || a === 'full') return capture(a, {});
@@ -109,6 +115,20 @@ module.exports = function setupFloat({ dataDir, icon, getMain }) {
       w.webContents.once('did-finish-load', () => { w.webContents.send('fl:snip-init', { url: img.toDataURL() }); w.show(); w.focus(); });
     });
   }
+  /** Saves a PNG under Pictures/Mirrotex Notes/<sub> and copies it to the clipboard; tells the user where it went. */
+  async function deliverPng(buf, sub, prefix) {
+    let file = null, copied = false;
+    try {
+      const dir = path.join(app.getPath('pictures'), 'Mirrotex Notes', sub); fs.mkdirSync(dir, { recursive: true });
+      file = path.join(dir, prefix + '-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.png'); fs.writeFileSync(file, buf);
+    } catch (e) { console.error('save screenshot', e && e.message); file = null; }
+    try { copied = await clip.writeImageBuffer(buf); } catch (e) { console.error('copy screenshot', e && e.message); }
+    try {
+      const body = (copied ? 'Copied to the clipboard' : 'Could not copy to the clipboard') + (file ? ' · saved in Pictures\\Mirrotex Notes' : ' · could not be saved');
+      const n = new Notification({ title: 'Screenshot', body }); if (file) n.on('click', () => shell.showItemInFolder(file)); n.show();
+    } catch (_) {}
+    return { file, copied };
+  }
   /** mode: 'area' | 'full'. to: 'new' (open a new note) or 'editor' (add into the open note). */
   async function capture(mode, { to = 'new' } = {}) {
     if (busy) return; busy = true;
@@ -129,12 +149,12 @@ module.exports = function setupFloat({ dataDir, icon, getMain }) {
         img = img.crop({ x, y, width: Math.max(1, Math.min(s.width - x, Math.round(r.w * k))), height: Math.max(1, Math.min(s.height - y, Math.round(r.h * k))) });
       }
       const png = img.toPNG();
-      try { await clip.writeImageBuffer(png); } catch (_) {}
+      const out = await deliverPng(png, 'Screenshots', 'screenshot');
       const url = 'data:image/png;base64,' + png.toString('base64');
       restore();
       if (editor && !editor.isDestroyed()) { // a note is open: the screenshot goes on top of that note, never into a new one
-        editor.show(); editor.focus(); editor.webContents.send('fl:add-image', { url, copied: true }); }
-      else openEditor({ image: url, copied: true });
+        editor.show(); editor.focus(); editor.webContents.send('fl:add-image', { url, copied: out.copied, saved: !!out.file }); }
+      else openEditor({ image: url, copied: out.copied, saved: !!out.file });
     } catch (e) {
       restore();
       dialog.showErrorBox('Mirrotex screenshot', String((e && e.message) || e));
@@ -198,12 +218,9 @@ module.exports = function setupFloat({ dataDir, icon, getMain }) {
     try { return await m.webContents.executeJavaScript('window.__mxShare ? window.__mxShare(' + JSON.stringify(name) + ',' + JSON.stringify(b64) + ') : "error"'); } catch (_) { return 'error'; }
   });
   ipcMain.handle('fl:note-shot', async (e, { png, title }) => {
-    const dir = path.join(app.getPath('pictures'), 'Mirrotex Notes'); fs.mkdirSync(dir, { recursive: true });
     const base = String(title || 'note').replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'note';
-    const file = path.join(dir, base + '-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19) + '.png');
-    const buf = Buffer.from(String(png).replace(/^data:image\/png;base64,/, ''), 'base64'); fs.writeFileSync(file, buf);
-    try { await clip.writeImageBuffer(buf); } catch (_) {}
-    return { path: file };
+    const r = await deliverPng(Buffer.from(String(png).replace(/^data:image\/png;base64,/, ''), 'base64'), '', base);
+    return { path: r.file, copied: r.copied };
   });
   ipcMain.handle('fl:pin', (e, { on }) => { if (editor && !editor.isDestroyed()) editor.setAlwaysOnTop(!!on, 'floating'); return !!on; });
 
@@ -213,7 +230,7 @@ module.exports = function setupFloat({ dataDir, icon, getMain }) {
     try {
       globalShortcut.register('CommandOrControl+Alt+N', () => openEditor({}));
       globalShortcut.register('CommandOrControl+Alt+A', () => capture('area', {}));
-      globalShortcut.register('CommandOrControl+Alt+B', () => setEnabled(!cfg.enabled));
+      globalShortcut.register('CommandOrControl+Alt+B', () => { if (cfg.enabled && !hiddenNow) hideNow(); else setEnabled(true); });
     } catch (_) {}
   }
   function stop() { try { globalShortcut.unregisterAll(); } catch (_) {} }
@@ -221,14 +238,15 @@ module.exports = function setupFloat({ dataDir, icon, getMain }) {
   const api = {
     start, stop,
     enabled: () => cfg.enabled,
+    visible: () => cfg.enabled && !hiddenNow,
     api: {
-      toggle: ({ on } = {}) => setEnabled(on == null ? !cfg.enabled : on),
-      state: () => ({ enabled: cfg.enabled }),
+      toggle: ({ on } = {}) => { const want = on == null ? !(cfg.enabled && !hiddenNow) : on; if (want) setEnabled(true); else hideNow(); return want; },
+      state: () => ({ enabled: cfg.enabled && !hiddenNow }),
       notes: () => { openEditor({}); return true; },
       area: () => { capture('area', {}); return true; },
       full: () => { capture('full', {}); return true; },
     },
-    openEditor, capture, setEnabled, onChange: null,
+    openEditor, capture, setEnabled, showBubble: () => setEnabled(true), onChange: null,
   };
   return api;
 };

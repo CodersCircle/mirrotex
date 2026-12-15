@@ -1,14 +1,14 @@
 # Mirrotex — status and Mac build handoff
 
-Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.3.4`). Everything is committed and pushed.
+Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.3.5`). Everything is committed and pushed.
 Website: https://mirrotex.coderscircle.in (Hostinger; the phone APK is served from `/app/`, desktop/plugin links point at GitHub Releases `latest`).
 
 ## What exists
 
 | Part | Folder | Status |
 |---|---|---|
-| Electron desktop app (Win/Mac) | `desktop/`, `core/`, `ui/` | **0.3.4.** Windows built, installed and tested. **macOS never run on a real Mac.** |
-| VS Code / Antigravity / Cursor extension | `vscode/` | 0.3.4 (VSIX in the release). Store publish (Marketplace/Open VSX) is pending: `VSCE_PAT` / `OVSX_PAT` secrets are not set; stores still show 0.1.3. |
+| Electron desktop app (Win/Mac) | `desktop/`, `core/`, `ui/` | **0.3.5.** Windows built, installed and tested. **macOS never run on a real Mac.** |
+| VS Code / Antigravity / Cursor extension | `vscode/` | 0.3.5 (VSIX in the release). Store publish (Marketplace/Open VSX) is pending: `VSCE_PAT` / `OVSX_PAT` secrets are not set; stores still show 0.1.3. |
 | Phone app "Mirrotex Remote" (Flutter) | `mobile/` | Android APK **0.3.0+11** is live on the website (`/app/`). iOS ipa is built by CI but no longer advertised on the website (Android only). |
 | Remote host (WebRTC, input injection) | `remote/host.js`, `remote/input.js`, `desktop/remote.js` | Works on Windows. Untested on macOS. |
 | PC-to-PC viewer | `remote/client.js`, `ui/src/viewer.js` | Loopback tested on Windows. |
@@ -35,7 +35,8 @@ Features done: phone remote (screen + trackpad + keyboard, clipboard and files b
 - Phone app has a "Keep PC awake" button (`awake` message on the control channel).
 - Website and apps show version numbers; run `node scripts/stamp-site.js` after each release and upload `docs/`.
 
-## STATE OF v0.3.4 (read first)
+## STATE OF v0.3.5 (read first)
+- 0.3.5: screenshots are saved to `~/Pictures/Mirrotex Notes/Screenshots` AND copied to the clipboard (`deliverPng` in `desktop/float.js`; `desktop/clipboard.js` verifies the write and falls back to `osascript` on macOS / PowerShell on Windows). Verify on macOS: clipboard paste works, Screen Recording permission, the notification appears. Bubble "Hide" is per-session; restore with Cmd/Ctrl+Alt+B, the tray menu, or relaunching.
 - Versions: desktop + extension **0.3.4**, Android APK **0.3.0+11** (unchanged, live on the website). Everything is committed and pushed (tags v0.3.0 … v0.3.4).
 - The Hostinger website still shows desktop **0.3.3**: `docs/` is stamped 0.3.4 in git but `docs/index.html` + `docs/version.json` have not been re-uploaded yet (manual File Manager upload, see below). Low priority.
 - Last Windows build: Setup.exe for 0.3.4 was built/installed by the Windows side; macOS has never been built from 0.3.2 onward (CI job cancelled, see next bullet).

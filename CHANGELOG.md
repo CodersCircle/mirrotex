@@ -1,4 +1,8 @@
 # Changelog
+## 0.3.5
+- Screenshots from the bubble / Ctrl+Alt+A are now always saved to Pictures/Mirrotex Notes/Screenshots and copied to the clipboard (verified, with an OS-level fallback); a notification says where they went. The note-screenshot button does the same.
+- "Hide" on the bubble only hides it for this session: it returns at the next launch, with Ctrl+Alt+B, from the tray menu, or by clicking the notification shown when hiding. Starting Mirrotex again also brings it back.
+
 ## 0.3.4
 - Notes: the Select (arrow) tool is first and the default; the rail shows the selected tool's icon; larger icons throughout the Notes editor and the main app.
 

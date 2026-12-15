@@ -66,11 +66,11 @@ app.whenReady().then(() => {
     tray.on('click', () => { win.show(); win.focus(); });
     const mkMenu = () => Menu.buildFromTemplate([{ label: 'Open Mirrotex', click: () => { win.show(); win.focus(); } }, { type: 'separator' },
       { label: 'New note\tCtrl+Alt+N', click: () => floatNotes && floatNotes.openEditor({}) }, { label: 'Screenshot area\tCtrl+Alt+A', click: () => floatNotes && floatNotes.capture('area', {}) },
-      { label: 'Show floating bubble', type: 'checkbox', checked: !!(floatNotes && floatNotes.enabled()), click: (i) => { floatNotes && floatNotes.setEnabled(i.checked); } }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]);
+      { label: 'Show floating bubble\tCtrl+Alt+B', type: 'checkbox', checked: !!(floatNotes && floatNotes.visible()), click: (i) => { floatNotes && floatNotes.api.toggle({ on: i.checked }); } }, { type: 'separator' }, { label: 'Quit', click: () => { quitting = true; app.quit(); } }]);
     tray.setContextMenu(mkMenu()); if (floatNotes) floatNotes.onChange = () => tray.setContextMenu(mkMenu());
   } catch (_) {}
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
-app.on('second-instance', () => { if (win) { if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus(); } });
+app.on('second-instance', () => { if (floatNotes) floatNotes.showBubble(); if (win) { if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('before-quit', () => { quitting = true; if (floatNotes) floatNotes.stop(); });
 app.on('window-all-closed', () => { if (remote) remote.stop(); if (core) core.dispose(); app.quit(); });
