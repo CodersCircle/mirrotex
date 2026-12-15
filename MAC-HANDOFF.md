@@ -3,6 +3,30 @@
 Repo: https://github.com/CodersCircle/mirrotex (branch `main`, latest tag `v0.3.5`). Everything is committed and pushed.
 Website: https://mirrotex.coderscircle.in (Hostinger; the phone APK is served from `/app/`, desktop/plugin links point at GitHub Releases `latest`).
 
+## HOW TO PULL AND BUILD THE MAC APP (step by step, do this first)
+
+Needs: a Mac (Apple Silicon or Intel), Xcode Command Line Tools (`xcode-select --install`), Node.js 22 (`brew install node@22`) and git. No Apple developer account is needed; the build is unsigned.
+
+```bash
+git clone https://github.com/CodersCircle/mirrotex.git     # first time
+cd mirrotex
+git pull origin main                                      # next times (must be on main, tag v0.3.5 or newer)
+npm ci                                                    # installs Electron 45 and native modules (nut-js)
+npm test                                                  # must print "all tests passed"
+npm start                                                 # run the app once and test it (see checklist below)
+npm run dist:mac                                          # builds both DMGs into release/
+```
+
+- Output: `release/Mirrotex-macOS-arm64.dmg` and `release/Mirrotex-macOS-x64.dmg` (the website links to exactly these two names; do not rename them).
+- Open the DMG, drag Mirrotex to Applications. Because it is unsigned: right-click the app → Open (first launch), or run `xattr -cr /Applications/Mirrotex.app`.
+- If `electron-builder` complains about the x64 build on an Apple Silicon Mac, build one arch at a time: `npx electron-builder --mac --arm64 --publish never` then `--x64`.
+- If `npm ci` fails on the nut-js package, run `npm ci --ignore-scripts`, then `npm rebuild`. Remote input (trackpad/keyboard from the phone) will not work without it, but the rest of the app does.
+- Grant in System Settings → Privacy & Security: **Screen Recording** and **Accessibility** for Mirrotex (needed for screenshots and phone remote control). Restart the app after granting.
+- Put the DMGs on the release so the website download buttons work: easiest is GitHub → Actions → "Release v0.3.5" (or the newest tag) → **Re-run failed jobs** (the macOS job was cancelled by GitHub, not a code error). If that fails, upload by hand: `gh auth login` then `gh release upload v0.3.5 release/Mirrotex-macOS-arm64.dmg release/Mirrotex-macOS-x64.dmg --clobber`. The website uses `releases/latest`, so the newest release must contain both DMGs (a later tag without DMGs breaks the Mac buttons).
+- Never commit `pair-qr.png`, tokens or passwords. Do not bump the version unless you change code; if you do change code, bump `package.json` and `vscode/package.json`, run `node scripts/stamp-site.js`, commit, tag `vX.Y.Z` and push the tag.
+
+After building, test with the checklist in "Tasks for the Mac agent" and "New in 0.3.x" below and write the results (what works / what failed) at the end of this file, then commit and push.
+
 ## What exists
 
 | Part | Folder | Status |
