@@ -1,6 +1,6 @@
 {
-  "desktop": "0.3.5",
-  "plugin": "0.3.5",
+  "desktop": "0.4.0",
+  "plugin": "0.4.0",
   "phone": {
     "version": "0.3.0",
     "build": 11
