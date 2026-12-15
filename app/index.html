@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mirrotex Remote — get the phone app</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="../icon.png">
+<style>
+:root{--p:#7B45F6;--p2:#6a35e6;--bg:#f6f5fc;--card:#ffffff;--line:rgba(30,25,70,.10);--mut:#5d5d75;--ink:#15141f}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#e4dcff 0,var(--bg) 60%);color:var(--ink);font:16px/1.55 Inter,"Segoe UI",system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:520px;margin:0 auto;padding:28px 20px 50px;text-align:center}
+img.logo{width:64px;height:64px;border-radius:18px}
+h1{font-size:28px;margin:14px 0 6px}
+p{color:var(--mut);margin:0 0 18px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;padding:15px 22px;border-radius:14px;font-weight:600;background:var(--p);color:#fff;text-decoration:none;margin:10px 0;box-shadow:0 8px 22px rgba(123,69,246,.28)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid rgba(30,25,70,.16);box-shadow:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:18px 0;text-align:left;box-shadow:0 6px 24px rgba(40,30,100,.06)}
+.card h3{margin:0 0 6px;font-size:16px}.card p{font-size:14px;margin:0}
+.qr{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;display:inline-block}.qr img{width:190px;height:190px;display:block}
+ol{color:var(--mut);font-size:14px;padding-left:20px;text-align:left}
+a{color:var(--p2)}
+.vt{font-style:normal;font-size:12px;font-weight:600;color:#6a35e6;background:rgba(123,69,246,.12);border-radius:20px;padding:2px 9px;margin-left:6px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="logo" src="../icon.png" alt="">
+  <h1>Mirrotex Remote</h1>
+  <p>See and control your PC from your phone &mdash; live, over Wi-Fi or the internet.</p>
+
+  <div class="card" id="android">
+    <h3>Android <em class="vt">v<b data-v="phone">0.3.0</b> (build <b data-v="build">11</b>) · <b data-v="size">36</b> MB · <b data-v="apkdate">15 Dec 2026</b></em></h3>
+    <p>Download the app and open it. If Android asks, allow &ldquo;Install unknown apps&rdquo; for your browser.</p>
+    <a class="btn" href="Mirrotex-Remote.apk" download>Download for Android (.apk)</a>
+  </div>
+
+  <div class="card" style="text-align:center">
+    <h3>On a computer? Scan to open on your phone</h3>
+    <p style="margin-bottom:12px">Point your phone camera at the code.</p>
+    <div class="qr"><img src="qr.png" alt="QR code for this page"></div>
+  </div>
+
+  <div class="card">
+    <h3>Pair with your PC</h3>
+    <ol>
+      <li>Install and open <a href="../">Mirrotex</a> on your PC.</li>
+      <li>More &rarr; <b>Phone remote</b> &rarr; <b>Pair a new phone</b>.</li>
+      <li>In the phone app tap <b>Scan QR code</b>.</li>
+    </ol>
+  </div>
+</div>
+<script>
+// highlight the right store for the visitor
+var ua=navigator.userAgent, id=/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'android':'';
+var c=id&&document.getElementById(id);if(c){c.style.borderColor='rgba(123,69,246,.7)';c.parentNode.insertBefore(c,c.parentNode.children[3]);}
+</script>
+</body>
+</html>

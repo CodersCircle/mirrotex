@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mirrotex — Mirror, capture and record your phone</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Mirror, control, screenshot and record Android, iPhone and web/Flutter apps from a desktop app or inside VS Code, Antigravity and Cursor.">
+<link rel="icon" href="icon.png">
+<style>
+:root{--p:#7B45F6;--p2:#6a35e6;--bg:#f6f5fc;--card:#ffffff;--line:rgba(30,25,70,.10);--mut:#5d5d75;--ink:#15141f}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#e4dcff 0,var(--bg) 60%);color:var(--ink);font:16px/1.55 Inter,"Segoe UI",system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+nav .b{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+nav img{width:36px;height:36px;border-radius:10px}
+nav a.l{color:var(--mut);margin-left:22px;font-size:14px}
+nav a.l:hover{color:var(--ink)}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding:36px 0 70px}
+h1{font-size:46px;line-height:1.1;margin:0 0 16px;letter-spacing:-.5px}
+h1 span{background:linear-gradient(90deg,var(--p2),#c9b4ff);-webkit-background-clip:text;color:transparent}
+.lead{color:var(--mut);font-size:18px;max-width:520px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 10px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:14px;font-weight:600;background:var(--p);color:#fff;box-shadow:0 8px 22px rgba(123,69,246,.28);transition:.15s}
+.btn:hover{transform:translateY(-2px);background:var(--p2)}
+.btn.ghost{background:#fff;color:var(--ink);box-shadow:none;border:1px solid rgba(30,25,70,.16)}
+.btn.ghost:hover{background:#f0ecff}
+.small{color:var(--mut);font-size:13px}
+.demo{display:flex;justify-content:center}
+.demo img{width:290px;border-radius:26px;border:1px solid var(--line);box-shadow:0 30px 70px rgba(40,30,100,.28)}
+h2{font-size:28px;margin:60px 0 6px}
+.sub{color:var(--mut);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;align-items:stretch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;box-shadow:0 6px 24px rgba(40,30,100,.06)}
+.card h3{margin:0 0 4px;font-size:17px}
+.card p{margin:0 0 16px;color:var(--mut);font-size:14px;flex:1 1 auto}
+.card .btn{box-sizing:border-box;width:100%;max-width:100%;justify-content:center;text-align:center;padding:12px 14px;font-size:14px;line-height:1.25}
+.card .btn+.btn{margin-top:8px}
+.card.hl{border-color:rgba(123,69,246,.65);box-shadow:0 0 0 1px rgba(123,69,246,.25) inset,0 10px 30px rgba(123,69,246,.12)}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.feat div{padding:16px 18px;border-radius:14px;background:#fff;border:1px solid var(--line)}
+.feat b{display:block;margin-bottom:2px}
+.feat span{color:var(--mut);font-size:14px}
+code{background:#ece8fb;border:1px solid var(--line);padding:2px 8px;border-radius:8px;font-size:13px}
+pre{background:#f1eefc;color:#2a2650;border:1px solid var(--line);border-radius:14px;padding:16px;overflow:auto;font-size:13.5px}
+footer{margin:80px 0 30px;padding-top:24px;border-top:1px solid var(--line);color:var(--mut);font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+@media(max-width:820px){.hero{grid-template-columns:1fr}h1{font-size:36px}.demo{order:-1}}
+  .vt{font-style:normal;font-size:12px;font-weight:600;color:#7B45F6;background:rgba(123,69,246,.12);border-radius:20px;padding:2px 9px;margin-left:6px;white-space:nowrap}
+  .vline{margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="b" href="#"><img src="icon.png" alt="">Mirrotex</a>
+    <div><a class="l" href="#download">Download</a><a class="l" href="#plugin">IDE plugin</a><a class="l" href="https://github.com/CodersCircle/mirrotex">GitHub</a></div>
+  </nav>
+
+  <section class="hero">
+    <div>
+      <h1>Your phone, <span>inside your workflow.</span></h1>
+      <p class="lead">Mirror and control Android, iPhone and web/Flutter apps. One-click screenshots, crop, long scrolling capture and AI-ready screen recordings — in a desktop app or right inside VS Code, Antigravity and Cursor.</p>
+      <div class="cta">
+        <a class="btn" id="main-dl" href="#download">Download</a>
+        <a class="btn ghost" href="#plugin">Get the IDE plugin</a>
+      </div>
+      <div class="small" id="ver">Free · Windows · macOS · VS Code</div>
+      <div class="small vline">Desktop app <b>v<b data-v="desktop">0.4.0</b></b> · Phone app <b>v<b data-v="phone">0.3.0</b> (build <b data-v="build">11</b>)</b> · IDE plugin <b>v<b data-v="plugin">0.4.0</b></b> · updated <b data-v="date">16 Dec 2026</b></div>
+    </div>
+    <div class="demo"><img src="demo.gif" alt="Mirrotex demo"></div>
+  </section>
+
+  <section id="download">
+    <h2>Download the app</h2>
+    <p class="sub">Always the latest version. Files come straight from GitHub Releases.</p>
+    <div class="grid">
+      <div class="card" data-os="win">
+        <h3>Windows <em class="vt">v<b data-v="desktop">0.4.0</b></em></h3><p>Windows 10 / 11, 64-bit</p>
+        <a class="btn" href="https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-Setup.exe">Mirrotex-Setup.exe</a>
+        <a class="btn ghost" href="https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-Portable.exe">Portable .exe (no install)</a>
+      </div>
+      <div class="card" data-os="mac">
+        <h3>macOS <em class="vt">v<b data-v="desktop">0.4.0</b></em></h3><p>macOS 11 or later</p>
+        <a class="btn" href="https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-macOS-arm64.dmg">Apple Silicon (.dmg)</a>
+        <a class="btn ghost" href="https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-macOS-x64.dmg">Intel (.dmg)</a>
+      </div>
+      <div class="card" data-os="android">
+        <h3>Android phone app <em class="vt">v<b data-v="phone">0.3.0</b> (build <b data-v="build">11</b>)</em></h3><p>Mirrotex Remote &mdash; see and control your PC from your phone</p>
+        <a class="btn" href="app/Mirrotex-Remote.apk" download>Download for Android (.apk)</a>
+        <a class="btn ghost" href="app/">Scan QR / all phone options</a>
+              </div>
+    </div>
+    <p class="small" style="margin-top:14px">Not code-signed yet. <b>Windows:</b> SmartScreen → More info → Run anyway. <b>macOS:</b> right-click the app → Open on first launch. <b>Android:</b> allow &ldquo;Install unknown apps&rdquo; for your browser.</p>
+  </section>
+
+  <section id="plugin">
+    <h2>IDE plugin</h2>
+    <p class="sub">VS Code · Antigravity · Cursor · other VS Code-based editors</p>
+    <div class="grid">
+      <div class="card hl">
+        <h3>Install from Marketplace</h3><p>Search “Mirrotex” in Extensions or run:</p>
+        <pre>code --install-extension mirrotex.mirrotex</pre>
+        <a class="btn" href="https://marketplace.visualstudio.com/items?itemName=mirrotex.mirrotex">Open in Marketplace</a>
+      </div>
+      <div class="card">
+        <h3>Install from file <em class="vt">v<b data-v="plugin">0.4.0</b></em></h3><p>Download the VSIX and install it in any VS Code-based editor.</p>
+        <a class="btn ghost" href="https://github.com/CodersCircle/mirrotex/releases/latest/download/mirrotex.vsix">mirrotex.vsix</a>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What you get</h2>
+    <p class="sub">Everything for testing and debugging mobile apps, in one panel.</p>
+    <div class="feat">
+      <div><b>Live mirror &amp; control</b><span>Operate the phone with your mouse. Devices appear automatically (up to 10).</span></div>
+      <div><b>Full · Crop · Long screenshots</b><span>Copied to the clipboard instantly and sent to your AI agent chat.</span></div>
+      <div><b>AI-ready recording</b><span>Video plus an annotated storyboard and timeline of every tap and swipe.</span></div>
+      <div><b>Clipboard history</b><span>A horizontal strip of recent captures in the app and the plugin.</span></div>
+      <div><b>Web &amp; Flutter preview</b><span>Open localhost or any live domain in a phone-sized viewport.</span></div>
+      <div><b>Developer tools</b><span>APK installer, file manager, logcat, adb shell and quick controls.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Requirements</h2>
+    <p class="sub"><b>Android:</b> <code>adb</code> (platform-tools) and USB debugging &nbsp;·&nbsp; <b>iPhone:</b> libimobiledevice (view-only) &nbsp;·&nbsp; <b>Web screenshots in IDE:</b> Chrome or Edge</p>
+  </section>
+
+  <footer>
+    <span>© Coders Circle · MIT License</span>
+    <span><a href="https://github.com/CodersCircle/mirrotex">Source</a> · <a href="https://github.com/CodersCircle/mirrotex/issues">Report an issue</a> · <a href="https://github.com/CodersCircle/mirrotex/releases">All releases</a></span>
+  </footer>
+</div>
+<script>
+// highlight the visitor's OS + show the latest version
+const ua = navigator.userAgent, os = /Mac/.test(ua) ? 'mac' : /Win/.test(ua) ? 'win' : '';
+const main = document.getElementById('main-dl');
+if (os) { const c = document.querySelector('[data-os="' + os + '"]'); if (c) c.classList.add('hl'); main.textContent = 'Download for ' + (os === 'mac' ? 'macOS' : 'Windows'); main.href = os === 'mac' ? 'https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-macOS-arm64.dmg' : 'https://github.com/CodersCircle/mirrotex/releases/latest/download/Mirrotex-Setup.exe'; }
+fetch('https://api.github.com/repos/CodersCircle/mirrotex/releases/latest').then(r => r.ok ? r.json() : null).then(j => { if (j && j.tag_name) document.getElementById('ver').textContent = 'Latest: ' + j.tag_name + ' · Free · Windows · macOS · VS Code'; }).catch(() => {});
+</script>
+</body>
+</html>
