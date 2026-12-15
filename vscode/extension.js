@@ -2,10 +2,14 @@
 const vscode = require('vscode');
 const path = require('path');
 const os = require('os');
+const fs = require('fs');
 const { Mirrotex } = require('../core');
+const ideRemote = require('./ide-remote');
 
-let core, out;
+let core, out, ide, ideBar;
 const views = new Set(); // live webviews
+const ready = new Set(); // webviews whose UI has booted (can take phone-session signalling)
+let queued = [], revealing = false;
 
 const u8 = (b) => (b && b.buffer ? new Uint8Array(b) : b);
 function norm(v) { // make Buffers structured-clone friendly
@@ -39,6 +43,51 @@ async function attach(item) {
   return done.length ? 'Copied & attached to ' + done.join(' + ') : 'Copied to clipboard — paste into your chat (Ctrl/Cmd+V)';
 }
 
+const dataRoot = () => vscode.workspace.getConfiguration('mirrotex').get('dataDir') || path.join(os.homedir(), '.mirrotex');
+
+// ---- mirror this IDE to the phone app (view-only). The phone's WebRTC peer lives in a Mirrotex webview, so when a phone
+// connects and no webview is running yet, the Mirrotex sidebar is opened once (then focus goes back to the Explorer).
+function ideEmit(e, p) {
+  if (e === 'remote:signal') {
+    if (!ready.size) { queued.push({ e, p, at: Date.now() }); revealForPhone(); return; }
+  }
+  broadcast(e, p);
+}
+async function revealForPhone() {
+  if (revealing) return; revealing = true;
+  try { await vscode.commands.executeCommand('workbench.view.extension.mirrotex'); } catch (_) {}
+  setTimeout(() => { revealing = false; }, 8000);
+}
+function flushQueued() {
+  const now = Date.now(); const q = queued; queued = [];
+  for (const x of q) if (now - x.at < 25000) broadcast(x.e, x.p);
+  if (revealing) { revealing = false; setTimeout(() => vscode.commands.executeCommand('workbench.view.explorer').then(undefined, () => {}), 600); }
+}
+function getIde() {
+  if (ide) return ide;
+  const folder = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
+  ide = ideRemote({
+    dataDir: path.join(dataRoot(), 'ide'), name: os.hostname() + ' · ' + vscode.env.appName, appName: vscode.env.appName,
+    workspaceName: () => vscode.workspace.name || (folder && folder.name) || '', emit: ideEmit, log: (m) => out && out.appendLine(m),
+  });
+  ide.host.on('status', updateBar);
+  ide.start(); updateBar();
+  return ide;
+}
+function updateBar() {
+  if (!ide) return;
+  if (!ideBar) { ideBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 50); ideBar.command = 'mirrotex.mirrorPhone'; }
+  const st = ide.host.status();
+  if (!st.enabled || !st.devices.length) { ideBar.hide(); return; }
+  const live = st.devices.filter((d) => d.via).length;
+  ideBar.text = live ? '$(device-mobile) Phone watching' : '$(device-mobile) Phone ready';
+  ideBar.tooltip = live ? 'A phone is watching this IDE (view-only). Click to manage.' : 'Paired phone can watch this IDE. Click to manage.';
+  ideBar.show();
+}
+function hasPairedPhone() {
+  try { const j = JSON.parse(fs.readFileSync(path.join(dataRoot(), 'ide', 'remote.json'), 'utf8')); return !!(j.enabled !== false && (j.devices || []).some((d) => !d.pending)); } catch (_) { return false; }
+}
+
 function getCore() {
   if (core) return core;
   const dir = vscode.workspace.getConfiguration('mirrotex').get('dataDir') || path.join(os.homedir(), '.mirrotex');
@@ -63,7 +112,7 @@ function html(webview, ctx) {
 <script nonce="${nonce}">
 const vs = acquireVsCodeApi(); let n = 0; const pend = new Map(), hs = {};
 const fix = (v) => (v && v.type === 'Buffer' && Array.isArray(v.data) ? new Uint8Array(v.data) : v);
-window.MX = { host: 'vscode', caps: { webview: false }, assets: ${JSON.stringify(media)},
+window.MX = { host: 'vscode', caps: { webview: false, remote: true }, assets: ${JSON.stringify(media)},
   invoke: (m, a) => new Promise((res, rej) => { const i = ++n; pend.set(i, { res, rej }); vs.postMessage({ t: 'invoke', i, m, a }); }),
   on: (e, f) => { (hs[e] = hs[e] || []).push(f); } };
 window.addEventListener('message', (ev) => { const d = ev.data;
@@ -79,6 +128,15 @@ function wire(webview, ctx) {
   views.add(webview);
   webview.onDidReceiveMessage(async (m) => {
     if (m.t !== 'invoke') return;
+    if (typeof m.m === 'string' && m.m.startsWith('remote.')) {
+      try {
+        const i = getIde(), fn = i.api[m.m.slice(7)]; if (!fn) throw new Error('Unknown method ' + m.m);
+        const r = await fn(m.a || {});
+        if (m.m === 'remote.status') { if (!ready.has(webview)) { ready.add(webview); flushQueued(); } }
+        webview.postMessage({ t: 'res', i: m.i, r: norm(r) });
+      } catch (e) { webview.postMessage({ t: 'res', i: m.i, err: String((e && e.message) || e) }); }
+      return;
+    }
     try { webview.postMessage({ t: 'res', i: m.i, r: norm(await c.invoke(m.m, m.a || {})) }); }
     catch (e) { webview.postMessage({ t: 'res', i: m.i, err: String((e && e.message) || e) }); }
   });
@@ -88,14 +146,14 @@ function activate(ctx) {
   out = vscode.window.createOutputChannel('Mirrotex');
   let sidebar, panel;
   ctx.subscriptions.push(vscode.window.registerWebviewViewProvider('mirrotex.view', {
-    resolveWebviewView(view) { sidebar = view; wire(view.webview, ctx); view.onDidDispose(() => { views.delete(view.webview); sidebar = null; }); },
+    resolveWebviewView(view) { sidebar = view; wire(view.webview, ctx); view.onDidDispose(() => { views.delete(view.webview); ready.delete(view.webview); sidebar = null; }); },
   }, { webviewOptions: { retainContextWhenHidden: true } }));
 
   const openPanel = () => {
     if (panel) { panel.reveal(); return panel; }
     panel = vscode.window.createWebviewPanel('mirrotex.panel', 'Mirrotex', vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true });
     panel.iconPath = vscode.Uri.joinPath(ctx.extensionUri, 'media', 'icon.png');
-    wire(panel.webview, ctx); panel.onDidDispose(() => { views.delete(panel.webview); panel = null; });
+    wire(panel.webview, ctx); panel.onDidDispose(() => { views.delete(panel.webview); ready.delete(panel.webview); panel = null; });
     return panel;
   };
   const send = async (name) => {
@@ -105,7 +163,9 @@ function activate(ctx) {
   const reg = (id, fn) => ctx.subscriptions.push(vscode.commands.registerCommand(id, fn));
   reg('mirrotex.openPanel', openPanel);
   for (const [id, name] of [['screenshot', 'shot'], ['crop', 'crop'], ['long', 'long'], ['record', 'record'], ['openWeb', 'web']]) reg('mirrotex.' + id, () => send(name));
-  ctx.subscriptions.push({ dispose: () => core && core.dispose() });
+  reg('mirrotex.mirrorPhone', () => send('remote'));
+  ctx.subscriptions.push({ dispose: () => { core && core.dispose(); ide && ide.stop(); ideBar && ideBar.dispose(); } });
+  if (vscode.workspace.getConfiguration('mirrotex').get('phoneMirror', true) && hasPairedPhone()) getIde(); // reachable as soon as the IDE opens
 }
-function deactivate() { if (core) core.dispose(); }
+function deactivate() { if (core) core.dispose(); if (ide) ide.stop(); }
 module.exports = { activate, deactivate };

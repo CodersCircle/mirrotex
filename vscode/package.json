@@ -60,6 +60,10 @@
       {
         "command": "mirrotex.openWeb",
         "title": "Mirrotex: Open Web / Flutter App"
+      },
+      {
+        "command": "mirrotex.mirrorPhone",
+        "title": "Mirrotex: Mirror this IDE to your phone"
       }
     ],
     "keybindings": [
@@ -77,6 +81,11 @@
     "configuration": {
       "title": "Mirrotex",
       "properties": {
+        "mirrotex.phoneMirror": {
+          "type": "boolean",
+          "default": true,
+          "description": "Once a phone is paired, let the Mirrotex phone app watch this IDE (view-only) whenever the IDE is open."
+        },
         "mirrotex.autoAttach": {
           "type": "boolean",
           "default": true,

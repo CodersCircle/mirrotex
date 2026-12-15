@@ -188,7 +188,7 @@ MX.on('streamError', (p) => {
 });
 MX.on('history', (h) => { S.history = h; renderClips(); });
 MX.on('toast', (m) => toast(m.message || m, m.error));
-MX.on('cmd', (name) => ({ shot: shotFull, crop: startCrop, long: shotLong, record: toggleRecord, web: () => openSheet('web'), clips: () => $('#bClip').click() }[name] || (() => {}))());
+MX.on('cmd', (name) => ({ shot: shotFull, crop: startCrop, long: shotLong, record: toggleRecord, web: () => openSheet('web'), remote: () => openSheet('remote'), clips: () => $('#bClip').click() }[name] || (() => {}))());
 
 /* ------------------------------------------------------------------ input (mouse → device) */
 function devPoint(e, el) {
@@ -632,7 +632,7 @@ const SHEETS = {
     ${row2('logcat', 'bug', 'b', 'ADB Logcat', 'Real-time Android device logs')}
     ${row2('shell', 'terminal', 'y', 'ADB Shell', 'Run commands, screenshots, and more')}
     ${row2('web', 'globe', '', 'Web / Flutter app', 'Open localhost or any live domain')}
-    ${CAPS.remote ? row2('remote', 'sync', 'b', 'Phone remote', 'See and control this PC from your phone') : ''}
+    ${CAPS.remote ? row2('remote', 'sync', 'b', MX.host === 'vscode' ? 'Mirror IDE to phone' : 'Phone remote', MX.host === 'vscode' ? 'Watch this IDE live in the Mirrotex phone app' : 'See and control this PC from your phone') : ''}
     <div class="sec">Quick Controls</div>${quick()}</div>`,
   settings: () => settingsHtml(),
   remote: () => (remote ? remote.html() : ''),

@@ -17,7 +17,7 @@ const kebab = (k) => k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase());
 const kids = H.SmartPhone01Icon.map(([t, a]) => `<${t} ${Object.entries(a).filter(([k]) => k !== 'key').map(([k, x]) => `${kebab(k)}="${x}"`).join(' ')}/>`).join('');
 fs.writeFileSync(path.join(v, 'media/activity.svg'), `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" color="currentColor">${kids}</svg>`);
 fs.writeFileSync(path.join(v, 'README.md'), fs.readFileSync(path.join(root, 'README.md'), 'utf8'));
-fs.writeFileSync(path.join(v, '.vscodeignore'), '**/*.map\nextension.js\n');
+fs.writeFileSync(path.join(v, '.vscodeignore'), '**/*.map\nextension.js\nide-remote.js\n');
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(v, 'LICENSE'));
 execSync('npx @vscode/vsce package --no-dependencies --skip-license --allow-missing-repository -o ../mirrotex.vsix', { cwd: v, stdio: 'inherit' });
 console.log('VSIX ready: mirrotex.vsix');

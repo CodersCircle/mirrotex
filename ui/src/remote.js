@@ -7,6 +7,7 @@ const iceFor = (turn) => { const [url, username, credential] = String(turn || ''
 import { createViewer } from './viewer.js';
 
 export function createRemote({ MX, icon, esc, toast, refresh }) {
+  const IDE = MX.host === 'vscode'; // IDE plugin: mirrors the IDE window to the phone (view-only) instead of the whole screen
   const viewer = createViewer({ MX, esc, toast, refresh });
   let xfer = null; // { name, pct } while an app is being sent to a phone
   let status = null, pairing = null, countdown = null, srcs = [], screenIdx = 0, stream = null, streamIdx = -1;
@@ -14,7 +15,36 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
 
   const reload = async () => { try { status = await MX.invoke('remote.status'); } catch (_) {} refresh(); };
 
+  // IDE mode: the extension host grabs the IDE window as JPEG frames; draw them on a canvas and stream that to the phone
+  let ideStream = null, ideBusy = false, idePending = null;
+  async function ideCapture() {
+    srcs = await MX.invoke('remote.sources');
+    if (ideStream && ideStream.getVideoTracks()[0].readyState === 'live') return ideStream;
+    const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#111'; cx.fillRect(0, 0, cv.width, cv.height);
+    const st = cv.captureStream(0), tr = st.getVideoTracks()[0];
+    try { tr.contentHint = 'detail'; } catch (_) {}
+    const draw = async (u8) => {
+      if (ideBusy) { idePending = u8; return; }
+      ideBusy = true;
+      try {
+        const bmp = await createImageBitmap(new Blob([u8], { type: 'image/jpeg' }));
+        if (cv.width !== bmp.width || cv.height !== bmp.height) { cv.width = bmp.width; cv.height = bmp.height; }
+        cx.drawImage(bmp, 0, 0); bmp.close(); if (tr.requestFrame) tr.requestFrame();
+      } catch (_) {}
+      ideBusy = false; if (idePending) { const n = idePending; idePending = null; draw(n); }
+    };
+    ideStream = st; ideDraw = draw; ideCv = cv; return st;
+  }
+  let ideDraw = null, ideCv = null;
+  if (IDE) MX.on('ideframe', (p) => {
+    if (!ideDraw || !p) return; let b = p.b;
+    if (b && b.type === 'Buffer' && Array.isArray(b.data)) b = new Uint8Array(b.data); else if (b instanceof ArrayBuffer) b = new Uint8Array(b);
+    if (b && b.length) ideDraw(b);
+  });
+
   async function capture(idx) {
+    if (IDE) return ideCapture();
     srcs = await MX.invoke('remote.sources');
     const s = srcs[idx] || srcs[0]; if (!s || !s.id) throw new Error('No screen to capture');
     if (stream && streamIdx === idx) return stream;
@@ -29,6 +59,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
   async function startSession(sid, device) {
     endSession(sid);
     const st = await capture(screenIdx);
+    if (IDE) await MX.invoke('remote.frames', { on: true });
     const pc = new RTCPeerConnection({ iceServers: iceFor(status && status.turn), bundlePolicy: 'max-bundle' });
     const s = { pc, name: device.name, kind: device.kind, ch: null, mv: null };
     sess.set(sid, s);
@@ -76,6 +107,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
     if (m.t === 'clipget') { const t = await MX.invoke('remote.clip', { sid }).catch(() => ''); return send(s, { t: 'clip', s: t }); }
     if (m.t === 'filedone') { xfer = null; refresh(); return toast(m.ok ? 'Sent — tap Install on your phone' : 'Phone: ' + (m.err || 'failed'), !m.ok); }
     if (m.t === 'quality') { for (const sd of s.pc.getSenders()) tune(sd, m.kbps); return; }
+    if (IDE && m.t === 'screen') return;
     if (m.t === 'screen') {
       screenIdx = Math.max(0, m.i | 0);
       try {
@@ -92,6 +124,7 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
   function endSession(sid) {
     const s = sess.get(sid); if (!s) return; sess.delete(sid);
     try { s.ch && s.ch.close(); s.mv && s.mv.close(); s.pc.close(); } catch (_) {}
+    if (IDE) { if (!sess.size) { MX.invoke('remote.frames', { on: false }).catch(() => {}); if (ideStream) { ideStream.getTracks().forEach((t) => t.stop()); ideStream = null; ideDraw = null; } } return; }
     if (!sess.size && stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; streamIdx = -1; }
   }
 
@@ -140,7 +173,30 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
 
   /* ------------------------------------------------------------------ sheet */
   const left = (t) => { const s = Math.max(0, Math.round((t - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function ideHtml() {
+    const st = status, on = st && st.enabled, ide = (st && st.ide) || {};
+    const relay = st ? st.relay : { state: 'off' };
+    const chip = (ok, text) => `<span class="tag ${ok ? 'ok' : 'warn2'}">${esc(text)}</span>`;
+    const dev = (d) => `<div class="dev-row" style="cursor:default"><span class="ic">${icon('phone', 20)}</span><span><b>${esc(d.name)}</b><small>${d.via ? 'Watching via ' + (d.via === 'lan' ? 'Wi-Fi (LAN)' : 'Internet') : 'Paired · ' + (d.lastSeen ? 'last seen ' + new Date(d.lastSeen).toLocaleString() : 'not connected yet')}</small></span>
+      <button class="ib" data-act="rmdel" data-id="${esc(d.id)}" title="Remove phone">${icon('trash', 16)}</button></div>`;
+    return `<header>Mirror IDE to phone<button data-act="close">${icon('close', 18)}</button></header><div class="body">
+      <p style="color:var(--muted);margin:0 0 8px">Watch this ${esc(ide.app || 'IDE')} window live in the Mirrotex phone app, on Wi-Fi or mobile data. View-only: the phone can't type into your IDE. It works while this IDE is open.</p>
+      ${ide.supported === false ? '<p class="tag warn2" style="white-space:normal">Mirroring the IDE works on Windows for now. macOS and Linux are coming.</p>' : ''}
+      <div class="row2" style="padding:6px 0"><span class="ic">${icon('globe', 20)}</span><span><b>Allow phone connections</b><small>Phones paired here can watch while this IDE is open</small></span>
+        <button class="opt${on ? ' on' : ''}" data-act="rmon" data-on="${on ? 0 : 1}">${on ? 'On' : 'Off'}</button></div>
+      ${on && st ? `<div class="chips" style="margin:2px 0 10px">${chip(st.lan.port, st.lan.port ? 'Wi-Fi ' + (st.lan.ips[0] || '') + ':' + st.lan.port : 'Wi-Fi unavailable')}${chip(relay.state === 'online', 'Internet ' + (relay.state === 'online' ? 'ready' : relay.state === 'idle' ? 'on pairing' : 'unreachable'))}</div>` : ''}
+      ${pairing && pairing.expires > Date.now() ? `<div class="qrbox"><img src="${pairing.qr}" alt="Pairing QR"><div><b>Scan with the Mirrotex phone app</b><small>Expires in <span id="rmLeft">${left(pairing.expires)}</span> · phone and PC just need internet or the same Wi-Fi</small>
+          <div class="field" style="margin-top:8px"><input id="rmCode" readonly value="${esc(pairing.code)}" onclick="this.select()"><button class="cta" data-act="rmcopy" title="Copy pairing link">${icon('copy', 16)}</button></div>
+          <button class="opt" data-act="rmcancel">Cancel</button></div></div>`
+        : `<button class="cta wide" data-act="rmpair" ${on ? '' : 'disabled'}>${icon('phone', 16)} Pair a new phone</button>`}
+      <div class="sec">Paired phones</div>
+      ${st && st.devices.length ? st.devices.map(dev).join('') : '<p style="color:var(--muted);padding:2px 10px">No phones yet.</p>'}
+      <div class="sec">Internet relay</div>
+      <div class="field"><input id="rmRelay" value="${esc(st ? st.relay.url : '')}" spellcheck="false" placeholder="https://your-relay.example.com"><button class="cta" data-act="rmrelay">${icon('tick', 16)}</button></div>
+      <p style="color:var(--muted);font-size:11px">The relay only passes tiny signalling messages. Video goes directly between this PC and your phone, encrypted.</p></div>`;
+  }
   function html() {
+    if (IDE) return ideHtml();
     const st = status, on = st && st.enabled;
     const relay = st ? st.relay : { state: 'off' };
     const chip = (ok, text) => `<span class="tag ${ok ? 'ok' : 'warn2'}">${esc(text)}</span>`;
@@ -192,5 +248,5 @@ export function createRemote({ MX, icon, esc, toast, refresh }) {
   };
   // a freshly paired phone ends the pairing view
   MX.on('remote:status', (s) => { if (pairing && s.devices.length && !s.pairing) { pairing = null; } });
-  return { html, act, reload: () => { viewer.reload(); return reload(); }, onOpen: () => { viewer.reload(); return reload(); }, canSend, sendFiles };
+  return { html, act, reload: () => { if (!IDE) viewer.reload(); return reload(); }, onOpen: () => { if (!IDE) viewer.reload(); return reload(); }, canSend, sendFiles };
 }

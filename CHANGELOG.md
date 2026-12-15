@@ -1,4 +1,6 @@
 # Changelog
+## Unreleased
+- IDE plugin: **Mirror this IDE to your phone.** Pair the Mirrotex phone app from the plugin (More → Mirror IDE to phone, or the command "Mirrotex: Mirror this IDE to your phone"). From then on, whenever the IDE is open the phone can connect and watch the IDE window live (Wi-Fi or mobile data). View-only; the phone cannot type into the IDE. Shows "Phone ready / Phone watching" in the status bar. Windows only for now (macOS and Linux still to do). No phone app update needed.
 ## 0.3.5
 - Screenshots from the bubble / Ctrl+Alt+A are now always saved to Pictures/Mirrotex Notes/Screenshots and copied to the clipboard (verified, with an OS-level fallback); a notification says where they went. The note-screenshot button does the same.
 - "Hide" on the bubble only hides it for this session: it returns at the next launch, with Ctrl+Alt+B, from the tray menu, or by clicking the notification shown when hiding. Starting Mirrotex again also brings it back.

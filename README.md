@@ -52,6 +52,10 @@ Install the **Mirrotex Remote** app (Android APK / iOS, from [Releases](https://
 - **Keep this PC awake** toggle and **Wake-on-LAN** (same network) so a sleeping PC can be woken from the phone.
 - **PC to PC screen sharing** — view and control another PC from the desktop app, with clipboard, file transfer and full-screen mode.
 
+## Mirror your IDE on your phone (plugin)
+
+Open **More → Mirror IDE to phone** in the plugin (or run "Mirrotex: Mirror this IDE to your phone"), scan the QR with the Mirrotex phone app, and from then on the phone can watch your VS Code / Cursor / Antigravity window live whenever the IDE is open, over Wi-Fi or mobile data. It is view-only. Windows for now. Setting: `mirrotex.phoneMirror`.
+
 ## Features
 
 | | |
